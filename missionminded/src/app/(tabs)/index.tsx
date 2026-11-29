@@ -151,6 +151,40 @@ function InspirationCard({
   );
 }
 
+/**
+ * Faded example photo with a "+" that opens the add form. Shown on its own when nobody has
+ * been added yet, and after the real cards so there's always a way to add another.
+ */
+function AddMissionaryCard({ image, label }: { image: number; label: string }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => router.push("/add-missionary")}
+      style={({ pressed }) => [styles.card, styles.addCard, pressed && styles.cardPressed]}
+    >
+      <Image
+        accessible={false}
+        source={image}
+        style={[StyleSheet.absoluteFill, styles.cardImage, styles.addCardImage]}
+        contentFit="cover"
+      />
+      <View style={styles.addCardContent} pointerEvents="none">
+        <View style={styles.addCardPlus}>
+          <Text style={styles.addCardPlusText}>+</Text>
+        </View>
+        <Text style={styles.addCardLabel}>{label}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** How many "+" cards to show: three on an empty home page, then fewer as people are added. */
+function getPlaceholderCount(missionaryCount: number) {
+  if (missionaryCount === 0) return inspirationCards.length;
+  return Math.max(1, inspirationCards.length - missionaryCount);
+}
+
 export default function HomeScreen() {
   const { missionaries } = useMissionaries();
   const now = useNow();
@@ -172,21 +206,30 @@ export default function HomeScreen() {
       >
         <View style={styles.content}>
           <View style={styles.inspirationSection}>
+            {missionaries.length === 0 && (
+              <View style={styles.emptyIntro}>
+                <Text style={styles.emptyTitle}>Who are you supporting?</Text>
+                <Text style={styles.emptyCaption}>
+                  Add a missionary to start their countdown. If family already added them, search their name or 8-digit code.
+                </Text>
+              </View>
+            )}
             <View style={styles.cardGrid}>
-              {missionaries.length > 0
-                ? missionaries.map((missionary) => (
-                  <InspirationCard
-                    key={missionary.id}
-                    name={missionary.name}
-                    image={getBundledImage(missionary)}
-                    missionary={missionary}
-                    now={now}
-                  />
-                ))
-                // Nobody followed yet: show Annabelle's inspiration photos.
-                : inspirationCards.map((card) => (
-                  <InspirationCard key={card.id} name={card.missionaryName} image={card.image} now={now} />
-                ))}
+              {missionaries.map((missionary) => (
+                <InspirationCard
+                  key={missionary.id}
+                  name={missionary.name}
+                  image={getBundledImage(missionary)}
+                  missionary={missionary}
+                  now={now}
+                />
+              ))}
+              {/* Faded example photos with a "+", so there's always room to add someone. */}
+              {Array.from({ length: getPlaceholderCount(missionaries.length) }, (_, index) => {
+                const card = inspirationCards[(missionaries.length + index) % inspirationCards.length];
+                const label = missionaries.length === 0 && index === 0 ? "Add a missionary" : "Add another missionary";
+                return <AddMissionaryCard key={`add-${card.id}`} image={card.image} label={label} />;
+              })}
             </View>
           </View>
         </View>
@@ -250,6 +293,32 @@ const styles = StyleSheet.create({
     backgroundColor: colors.navy,
   },
   cardPressed: { opacity: 0.88 },
+  emptyIntro: { gap: spacing.xs },
+  emptyTitle: { color: colors.navy, fontSize: 22, fontWeight: "700" },
+  emptyCaption: { color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
+  addCard: {
+    backgroundColor: "#E3ECF6",
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: "rgba(10, 50, 85, 0.25)",
+  },
+  addCardImage: { opacity: 0.22 },
+  addCardContent: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", gap: spacing.sm },
+  addCardPlus: {
+    width: 56,
+    height: 56,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 28,
+    backgroundColor: colors.white,
+    shadowColor: colors.navy,
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  addCardPlusText: { color: colors.navy, fontSize: 32, lineHeight: 36, fontWeight: "300" },
+  addCardLabel: { color: colors.navy, fontSize: 14, fontWeight: "700", letterSpacing: 0.3 },
   cardUnavailable: { opacity: 0.7 },
   cardImage: {
     borderRadius: 20,
