@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,6 +14,14 @@ import {
 } from 'react-native';
 
 import { AppText as Text, AppTextInput as TextInput } from '@/components/app-text';
+import { PREVIEW_USER_ID, useAuth } from '@/data/auth';
+import {
+  formatMissionaryCode,
+  looksLikeCode,
+  parseMissionaryCode,
+  searchMissionaryDirectory,
+  type DirectoryEntry,
+} from '@/data/missionary-code';
 import { getBundledMissionCatalog, loadMissionCatalog, type MissionCatalogEntry } from '@/data/mission-catalog';
 import { DATABASE_TIMEOUT, PHOTO_TOO_LARGE, PHOTO_UPLOAD_FAILED, useMissionaries } from '@/data/missionaries';
 import { pickerBase64Option, usePhotoUri } from '@/data/photo-store';
@@ -143,10 +152,151 @@ function DropdownField({
   );
 }
 
+function phaseCaption(entry: DirectoryEntry) {
+  if (entry.phase === 'mtc') return 'At the MTC';
+  if (entry.phase === 'serving') return entry.area ? `Serving in ${entry.area}` : 'Serving';
+  if (entry.phase === 'home') return 'Home from the mission';
+  return 'Preparing to serve';
+}
+
+/** Search box at the top of the form: find someone already on MissionMinded by name or code. */
+function FindMissionary({
+  followedCodes,
+  onSelect,
+}: {
+  followedCodes: Set<string>;
+  onSelect: (entry: DirectoryEntry) => void;
+}) {
+  const { user } = useAuth();
+  const isPreview = user?.id === PREVIEW_USER_ID;
+  const [search, setSearch] = useState('');
+  const [results, setResults] = useState<DirectoryEntry[]>([]);
+  const [status, setStatus] = useState<'idle' | 'searching' | 'done' | 'error'>('idle');
+
+  const typingCode = looksLikeCode(search);
+  const fullCode = parseMissionaryCode(search);
+  const ready = typingCode ? Boolean(fullCode) : search.trim().length >= 2;
+
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    // Wait for a pause in typing before searching.
+    const timer = setTimeout(() => {
+      setStatus('searching');
+      searchMissionaryDirectory(search, isPreview)
+        .then((found) => {
+          if (!active) return;
+          setResults(found);
+          setStatus('done');
+        })
+        .catch(() => {
+          if (active) setStatus('error');
+        });
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [isPreview, ready, search]);
+
+  const visibleResults = ready ? results : [];
+
+  return (
+    <View style={styles.findCard}>
+      <View style={styles.sectionHeading}>
+        <Text style={styles.sectionTitle}>Find a missionary</Text>
+        <Text style={styles.hint}>Someone in your family may have added them already. Search by name or their 8-digit code.</Text>
+      </View>
+      <TextInput
+        accessibilityLabel="Search by name or missionary code"
+        value={search}
+        onChangeText={(value) => {
+          // Format digits as 0000-0000 while typing a code.
+          setSearch(looksLikeCode(value) ? formatMissionaryCode(value) : value);
+          setStatus('idle');
+        }}
+        placeholder="Name or 0000-0000"
+        placeholderTextColor="#6F7C88"
+        autoCapitalize="words"
+        autoCorrect={false}
+        returnKeyType="search"
+        style={styles.textInput}
+      />
+      {!search && (
+        <Text style={styles.hint}>Try the demo: “Amelia Baker” or code 1234-5678.</Text>
+      )}
+      {typingCode && !fullCode && <Text style={styles.hint}>Codes are 8 digits, like 1234-5678.</Text>}
+      {ready && status === 'searching' && (
+        <View style={styles.findStatusRow}>
+          <ActivityIndicator size="small" color={colors.navy} />
+          <Text style={styles.hint}>Searching…</Text>
+        </View>
+      )}
+      {ready && status === 'error' && (
+        <Text accessibilityRole="alert" style={styles.error}>Couldn&apos;t search right now. Check your connection, or fill in the form below.</Text>
+      )}
+      {ready && status === 'done' && visibleResults.length === 0 && (
+        <Text style={styles.hint}>
+          {fullCode ? `No missionary has the code ${formatMissionaryCode(fullCode)}.` : 'No missionaries found.'} You can add them below.
+        </Text>
+      )}
+      {visibleResults.length > 0 && status !== 'searching' && (
+        <View accessibilityRole="list" style={styles.findResults}>
+          {visibleResults.map((entry) => {
+            const following = followedCodes.has(entry.code);
+            return (
+              <Pressable
+                key={entry.code}
+                accessibilityRole="button"
+                accessibilityLabel={`${entry.name}, ${entry.missionName}${following ? ', already on your list' : ''}`}
+                accessibilityState={{ disabled: following }}
+                disabled={following}
+                onPress={() => {
+                  onSelect(entry);
+                  setSearch('');
+                  setResults([]);
+                  setStatus('idle');
+                }}
+                style={({ pressed }) => [styles.findResult, pressed && styles.pressed, following && styles.disabled]}>
+                {entry.demoPhoto ? (
+                  <Image source={entry.demoPhoto} contentFit="cover" style={styles.findAvatar} />
+                ) : (
+                  <View style={[styles.findAvatar, styles.findAvatarFallback]}>
+                    <Text style={styles.findAvatarText}>{entry.firstName.charAt(0)}{entry.lastName.charAt(0)}</Text>
+                  </View>
+                )}
+                <View style={styles.findResultCopy}>
+                  <Text style={styles.missionSuggestionName} numberOfLines={1}>{entry.name}</Text>
+                  <Text style={styles.missionSuggestionRegion} numberOfLines={1}>{entry.missionName} · {phaseCaption(entry)}</Text>
+                </View>
+                <View style={styles.findResultMeta}>
+                  {entry.isDemo && <Text style={styles.demoBadge}>DEMO</Text>}
+                  <Text style={styles.findResultAction}>{following ? 'Added' : 'Add'}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      <View style={styles.orDivider}>
+        <View style={styles.orLine} />
+        <Text style={styles.hint}>or add someone new</Text>
+        <View style={styles.orLine} />
+      </View>
+    </View>
+  );
+}
+
 export default function AddMissionaryScreen() {
   const { id: editIdParam } = useLocalSearchParams<{ id?: string }>();
   const editId = Array.isArray(editIdParam) ? editIdParam[0] : editIdParam;
-  const { addMissionary, updateMissionary, getById, setSelectedId } = useMissionaries();
+  const { addMissionary, updateMissionary, getById, setSelectedId, missionaries } = useMissionaries();
+  const followedCodes = useMemo(
+    () => new Set(missionaries.flatMap((missionary) => (missionary.code ? [missionary.code] : []))),
+    [missionaries],
+  );
+  /** The existing missionary picked in "Find a missionary", if any. */
+  const [linkedEntry, setLinkedEntry] = useState<DirectoryEntry | null>(null);
   const missionaryToEdit = editId ? getById(editId) : undefined;
   const initialAssignedMoment = missionaryToEdit?.moments.find((moment) => moment.id === 'core-assigned')
     ?? missionaryToEdit?.moments.find((moment) => moment.phase === 'assigned' && /mission call received|assigned/i.test(moment.title));
@@ -236,6 +386,37 @@ export default function AddMissionaryScreen() {
       keys.forEach((key) => delete next[key]);
       return next;
     });
+  };
+
+  /** Fills the form from a missionary found by name or code. The supporter only picks their relationship. */
+  const fillFromDirectory = (entry: DirectoryEntry | null) => {
+    setLinkedEntry(entry);
+    setTitle(entry?.title ?? '');
+    setFirstName(entry?.firstName ?? '');
+    setLastName(entry?.lastName ?? '');
+    setMissionName(entry?.missionName ?? '');
+    setSelectedMissionId(entry?.missionId ?? '');
+    setAssignedDate(entry?.assignedDate ?? '');
+    setMtcDate(entry?.mtcDate ?? '');
+    const mtc = parseDate(entry?.mtcDate ?? '');
+    if (mtc) setPickerDate(mtc);
+    const length = entry?.missionLength ?? '';
+    const custom = /^(\d+)\s+(days|months)$/i.exec(length);
+    if (missionLengths.includes(length as MissionLengthChoice)) {
+      setMissionLength(length as MissionLengthChoice);
+      setOtherDuration('');
+      setOtherUnit('');
+    } else if (custom) {
+      setMissionLength('Other');
+      setOtherDuration(custom[1]);
+      setOtherUnit(custom[2].toLowerCase() as DurationUnit);
+    } else {
+      setMissionLength('');
+    }
+    setCompanion(entry?.companion ?? '');
+    setArea(entry?.area ?? '');
+    setErrors({});
+    setSaveError('');
   };
 
   useEffect(() => {
@@ -343,6 +524,7 @@ export default function AddMissionaryScreen() {
           email: savedDetails?.email ?? null,
         },
         ...(photo !== undefined ? { photo: photo ? { uri: photo.uri, mimeType: photo.mimeType, base64: photo.base64 } : null } : {}),
+        ...(!editId && linkedEntry ? { linkedCode: linkedEntry.code } : {}),
       };
       if (editId) {
         await updateMissionary(editId, form);
@@ -382,13 +564,33 @@ export default function AddMissionaryScreen() {
             <Text style={styles.mutedText}>All fields marked with * are required.</Text>
           </View>
 
+          {!editId && !linkedEntry && <FindMissionary followedCodes={followedCodes} onSelect={fillFromDirectory} />}
+
+          {!editId && linkedEntry && (
+            <View style={styles.linkedBanner}>
+              <View style={styles.findResultCopy}>
+                <Text style={styles.label}>Adding {linkedEntry.name}</Text>
+                <Text style={styles.hint}>
+                  Code {formatMissionaryCode(linkedEntry.code)}. We filled in what we know. Choose your relationship, then add them.
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Not them, clear and search again"
+                onPress={() => fillFromDirectory(null)}
+                style={({ pressed }) => [styles.linkedClear, pressed && styles.pressed]}>
+                <Text style={styles.photoButtonText}>Not them?</Text>
+              </Pressable>
+            </View>
+          )}
+
           <View style={styles.card}>
             <View style={styles.photoField}>
               <Text style={styles.label}>Missionary photo (optional)</Text>
-              {photoPreviewUri ? (
+              {photoPreviewUri || (photo === undefined && linkedEntry?.demoPhoto) ? (
                 <Image
                   accessibilityLabel="Missionary photo preview"
-                  source={{ uri: photoPreviewUri }}
+                  source={photoPreviewUri ? { uri: photoPreviewUri } : linkedEntry?.demoPhoto}
                   contentFit="cover"
                   style={styles.photoPreview}
                 />
@@ -852,6 +1054,47 @@ const styles = StyleSheet.create({
   missionSuggestionName: { color: colors.navy, fontSize: 14, fontWeight: '600' },
   missionSuggestionRegion: { color: colors.textSecondary, fontSize: 11 },
   error: { color: '#B3261E', fontSize: 14 },
+  findCard: { gap: spacing.md, padding: spacing.lg, borderRadius: 16, backgroundColor: '#EEF4FA' },
+  findStatusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  findResults: { overflow: 'hidden', borderWidth: 1, borderColor: '#D6DEE6', borderRadius: 12, backgroundColor: colors.white },
+  findResult: {
+    minHeight: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E7EBEF',
+  },
+  findAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#E3ECF6' },
+  findAvatarFallback: { alignItems: 'center', justifyContent: 'center' },
+  findAvatarText: { color: colors.navy, fontSize: 13, fontWeight: '700' },
+  findResultCopy: { flex: 1, minWidth: 0, gap: 2 },
+  findResultMeta: { alignItems: 'flex-end', gap: 2 },
+  findResultAction: { color: colors.navy, fontSize: 13, fontWeight: '700' },
+  demoBadge: { color: colors.lightBlue, fontSize: 9, fontWeight: '700', letterSpacing: 0.6 },
+  orDivider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  orLine: { flex: 1, height: 1, backgroundColor: '#D6DEE6' },
+  linkedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.lightBlue,
+    borderRadius: 12,
+    backgroundColor: '#EEF4FA',
+  },
+  linkedClear: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.navy,
+    borderRadius: 9,
+    backgroundColor: colors.white,
+  },
   primaryButton: {
     minHeight: 50,
     alignItems: 'center',
