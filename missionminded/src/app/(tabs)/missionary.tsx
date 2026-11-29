@@ -1,12 +1,10 @@
 import { router } from 'expo-router';
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText as Text } from '@/components/app-text';
 import { MissionDetails } from '../../components/mission-details';
 import { MissionaryPicker } from '@/components/missionary-picker';
-import { getMissionFlagUrl } from '@/data/mission-regions';
 import { formatMissionaryCode } from '@/data/missionary-code';
 import { useMissionaries } from '@/data/missionaries';
 import { colors, spacing } from '@/theme/colors';
@@ -32,8 +30,6 @@ export default function MissionaryTabScreen() {
     );
   }
 
-  const flagUrl = getMissionFlagUrl(missionary.missionName, missionary.missionId);
-
   const handleDeleteMissionary = async () => {
     setDeleting(true);
     setDeleteError('');
@@ -52,30 +48,6 @@ export default function MissionaryTabScreen() {
       <View style={styles.content}>
         <Text style={styles.pageTitle}>Missionary</Text>
         <MissionaryPicker />
-
-        <View style={styles.headerCard}>
-          {flagUrl && (
-            <>
-              {/* Blurred fill so the card has no empty bars around the full flag. */}
-              <Image
-                accessible={false}
-                source={{ uri: flagUrl }}
-                contentFit="cover"
-                blurRadius={18}
-                style={styles.flagBackdrop}
-              />
-              <View pointerEvents="none" style={styles.headerCardScrim} />
-              {/* Zoomed out: the whole flag is visible instead of a cropped center. */}
-              <Image
-                accessibilityLabel={`${missionary.missionName} flag`}
-                source={{ uri: flagUrl }}
-                contentFit="contain"
-                transition={150}
-                style={styles.flagImage}
-              />
-            </>
-          )}
-        </View>
 
         <View style={styles.codeCard}>
           <View style={styles.codeCopy}>
@@ -164,10 +136,6 @@ const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: spacing.md },
   pageTitle: { color: colors.navy, fontSize: 27, fontWeight: '700' },
   caption: { color: colors.textSecondary, fontSize: 14 },
-  headerCard: { position: 'relative', overflow: 'hidden', height: 168, borderRadius: 16, backgroundColor: colors.navy },
-  flagBackdrop: { ...StyleSheet.absoluteFill, transform: [{ scale: 1.15 }] },
-  flagImage: { position: 'absolute', top: spacing.lg, bottom: spacing.lg, left: spacing.lg, right: spacing.lg },
-  headerCardScrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(14, 31, 54, 0.45)' },
   codeCard: {
     flexDirection: 'row',
     alignItems: 'center',
