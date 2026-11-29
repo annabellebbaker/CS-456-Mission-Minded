@@ -1,8 +1,9 @@
 import { collection, deleteDoc, deleteField, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { PREVIEW_USER_ID, useAuth } from '@/data/auth';
 import { getFirebaseFirestore, withTimeout } from '@/data/firebase';
+import { claimMissionaryCode, deleteDirectoryEntry, syncDirectoryEntry } from '@/data/missionary-code';
 import { deletePhoto, savePhoto, type PickedPhoto } from '@/data/photo-store';
 import {
   buildMissionary,
@@ -205,6 +206,7 @@ function normalizeMissionary(id: string, value: unknown): MissionaryDetails {
     firstName,
     lastName,
     relationship: asString(raw.relationship, 'Supporter'),
+    ...(/^\d{8}$/.test(asString(raw.code)) ? { code: asString(raw.code), isCodeOwner: raw.isCodeOwner !== false } : {}),
     ...(asString(raw.photoUrl) ? { photoUrl: asString(raw.photoUrl) } : {}),
     ...(asString(raw.photoPath) ? { photoPath: asString(raw.photoPath) } : {}),
     missionName: asString(raw.missionName, 'Mission not yet known'),
@@ -237,6 +239,8 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [data, setData] = useState<MissionariesData>(emptyData);
   const [selectedIdPreference, setSelectedId] = useState('');
+  /** Missionaries we've already tried to give a code this session, so we don't retry in a loop. */
+  const codeBackfillTried = useRef(new Set<string>());
 
   const missionaries = useMemo(
     () => data.userId === user?.id ? data.missionaries : [],
@@ -270,6 +274,14 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
     const checklistDocument = doc(db, 'users', user.id, 'settings', 'checklist');
     const stopMissionaries = onSnapshot(missionaryCollection, (snapshot) => {
       const nextMissionaries = snapshot.docs.map((item) => normalizeMissionary(item.id, item.data()));
+      // Missionaries saved before codes existed get one the first time they load.
+      for (const missionary of nextMissionaries) {
+        if (missionary.code || codeBackfillTried.current.has(missionary.id)) continue;
+        codeBackfillTried.current.add(missionary.id);
+        void claimMissionaryCode(user.id, missionary, false)
+          .then((code) => updateDoc(doc(db, 'users', user.id, 'missionaries', missionary.id), { code, isCodeOwner: true }))
+          .catch((error) => console.warn('Could not give this missionary a code yet.', error));
+      }
       setData((current) => ({
         userId: user.id,
         missionaries: nextMissionaries,
@@ -299,7 +311,18 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
   const addMissionary = useCallback(async (form: MissionaryForm) => {
     if (!user) throw new Error('Sign in to add a missionary.');
     let missionary = buildMissionary(form);
-    if (user.id === PREVIEW_USER_ID) {
+    const isPreview = user.id === PREVIEW_USER_ID;
+    if (!missionary.code) {
+      // New to MissionMinded: give them a code other supporters can look up.
+      try {
+        const code = await claimMissionaryCode(user.id, missionary, isPreview);
+        missionary = { ...missionary, code, isCodeOwner: true };
+      } catch (error) {
+        // Not fatal: the code is filled in the next time the list loads.
+        console.warn('Could not save a missionary code.', error);
+      }
+    }
+    if (isPreview) {
       if (form.photo) missionary = { ...missionary, photoUrl: form.photo.uri };
       setData((current) => ({ ...current, missionaries: [...current.missionaries, missionary] }));
       return missionary;
@@ -451,6 +474,7 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
         await deletePhoto(existing.photoPath);
       }
     }
+    void syncDirectoryEntry(user.id, updated, isPreview);
     setData((current) => current.userId === user.id
       ? { ...current, missionaries: current.missionaries.map((item) => item.id === missionaryId ? updated : item) }
       : current);
@@ -458,11 +482,12 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
 
   const deleteMissionary = useCallback(async (missionaryId: string) => {
     if (!user) throw new Error('Sign in to delete a missionary.');
+    const existing = missionaries.find((item) => item.id === missionaryId);
     if (user.id !== PREVIEW_USER_ID) {
-      const photoPath = missionaries.find((item) => item.id === missionaryId)?.photoPath;
       await deleteDoc(doc(getFirebaseFirestore(), 'users', user.id, 'missionaries', missionaryId));
-      await deletePhoto(photoPath);
+      await deletePhoto(existing?.photoPath);
     }
+    await deleteDirectoryEntry(existing, user.id === PREVIEW_USER_ID);
     setData((current) => current.userId === user.id
       ? { ...current, missionaries: current.missionaries.filter((item) => item.id !== missionaryId) }
       : current);

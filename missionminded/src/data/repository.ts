@@ -61,6 +61,10 @@ export type MissionaryDetails = {
   lastName: string;
   /** How the signed-in supporter is related, like "Brother" or "Cousin". */
   relationship: string;
+  /** 8-digit lookup code (no dash). Other supporters find the missionary with it. */
+  code?: string;
+  /** True when this supporter added the missionary first and owns the public directory card. */
+  isCodeOwner?: boolean;
   /** Uploaded missionary photo (Firebase Storage download URL). Shown on the home page card. */
   photoUrl?: string;
   /** Storage path of `photoUrl`, so the old file can be deleted when the photo changes. */
@@ -96,6 +100,8 @@ type MissionaryRecord = Omit<MissionaryDetails, 'status'>;
 const missionaries: MissionaryRecord[] = [
   {
     id: 'jacob',
+    code: '20261101',
+    isCodeOwner: true,
     title: 'Elder',
     name: 'Elder Jacob Thompson-Whitaker',
     shortName: 'Elder Thompson-Whitaker',
@@ -143,6 +149,8 @@ const missionaries: MissionaryRecord[] = [
   },
   {
     id: 'ana',
+    code: '20261102',
+    isCodeOwner: true,
     title: 'Sister',
     name: 'Sister Ana Taylor',
     shortName: 'Sister Taylor',
@@ -190,6 +198,8 @@ const missionaries: MissionaryRecord[] = [
   },
   {
     id: 'david',
+    code: '20261103',
+    isCodeOwner: true,
     title: 'Elder',
     name: 'Elder David Kim',
     shortName: 'Elder Kim',
@@ -224,6 +234,8 @@ const missionaries: MissionaryRecord[] = [
   },
   {
     id: 'claire',
+    code: '20261104',
+    isCodeOwner: true,
     title: 'Sister',
     name: 'Sister Claire Miller',
     shortName: 'Sister Miller',
@@ -296,6 +308,8 @@ export type MissionaryForm = {
   missionDetails?: MissionaryDetails['missionDetails'];
   /** A newly picked photo to upload. Leave undefined to keep the current photo; null removes it. */
   photo?: { uri: string; mimeType?: string | null } | null;
+  /** Set when the supporter found an existing missionary by code or name. Reuses that code. */
+  linkedCode?: string;
 };
 
 export function formatMissionDate(date: Date): string {
@@ -505,6 +519,7 @@ export function buildMissionary(form: MissionaryForm, today = new Date()): Missi
     firstName,
     lastName,
     relationship: form.relationship.trim(),
+    ...(form.linkedCode ? { code: form.linkedCode, isCodeOwner: false } : {}),
     missionName: form.missionName.trim(),
     missionLength: form.missionLength,
     missionId: form.missionId?.trim() ?? '',

@@ -7,6 +7,7 @@ import { AppText as Text } from '@/components/app-text';
 import { MissionDetails } from '@/components/mission-details';
 import { MissionaryPicker } from '@/components/missionary-picker';
 import { getMissionFlagUrl } from '@/data/mission-regions';
+import { formatMissionaryCode } from '@/data/missionary-code';
 import { useMissionaries } from '@/data/missionaries';
 import { colors, spacing } from '@/theme/colors';
 
@@ -74,6 +75,23 @@ export default function MissionaryTabScreen() {
               />
             </>
           )}
+        </View>
+
+        <View style={styles.codeCard}>
+          <View style={styles.codeCopy}>
+            <Text style={styles.codeLabel}>MISSIONARY CODE</Text>
+            <Text style={styles.codeHint}>
+              {missionary.isCodeOwner === false
+                ? `Others can find ${missionary.firstName} with this code.`
+                : `Share this so family can find ${missionary.title} ${missionary.lastName}.`}
+            </Text>
+          </View>
+          <Text
+            selectable
+            accessibilityLabel={missionary.code ? `Missionary code ${missionary.code.split('').join(' ')}` : 'Missionary code is being created'}
+            style={missionary.code ? styles.codeValue : styles.codePending}>
+            {missionary.code ? formatMissionaryCode(missionary.code) : 'Creating…'}
+          </Text>
         </View>
 
         <Text style={styles.eyebrow}>MISSION DETAILS</Text>
@@ -144,6 +162,21 @@ const styles = StyleSheet.create({
   flagBackdrop: { ...StyleSheet.absoluteFill, transform: [{ scale: 1.15 }] },
   flagImage: { position: 'absolute', top: spacing.lg, bottom: spacing.lg, left: spacing.lg, right: spacing.lg },
   headerCardScrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(14, 31, 54, 0.45)' },
+  codeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: '#D6DEE6',
+    borderRadius: 12,
+    backgroundColor: '#EEF4FA',
+  },
+  codeCopy: { flex: 1, minWidth: 0, gap: 2 },
+  codeLabel: { color: colors.textSecondary, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 },
+  codeHint: { color: colors.textSecondary, fontSize: 12, lineHeight: 17 },
+  codeValue: { color: colors.navy, fontSize: 22, fontWeight: '700', letterSpacing: 1.5, fontVariant: ['tabular-nums'] },
+  codePending: { color: colors.textSecondary, fontSize: 13 },
   eyebrow: { marginTop: spacing.xs, color: colors.textSecondary, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 },
   journeyButton: {
     minHeight: 52,
