@@ -83,7 +83,9 @@ export type MissionaryDetails = {
   updates: MissionaryUpdate[];
   missionDetails: {
     companion: string | null;
+    companionSince?: string | null;
     area: string | null;
+    areaSince?: string | null;
     leaders: string | null;
     office: string | null;
     phone: string | null;

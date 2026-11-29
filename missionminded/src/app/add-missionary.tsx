@@ -25,6 +25,7 @@ const durationUnits = ['days', 'months'] as const;
 
 type MissionLengthChoice = typeof missionLengths[number];
 type DurationUnit = typeof durationUnits[number];
+type DatePickerTarget = 'assigned' | 'mtc';
 type FieldErrorKey =
   | 'title'
   | 'firstName'
@@ -55,8 +56,8 @@ const errorMessages: Record<FieldErrorKey | 'assignedDateInvalid' | 'mtcDateInva
   lastName: 'AM003: Enter the missionary’s last name.',
   relationship: 'AM004: Enter your relationship to the missionary.',
   missionName: 'AM005: Select or enter a mission.',
-  assignedDate: 'Enter the mission assignment date.',
-  assignedDateInvalid: 'Use a real date in MM/DD/YYYY format.',
+  assignedDate: 'Choose the mission call received date.',
+  assignedDateInvalid: 'Choose a valid date.',
   mtcDate: 'AM006: Enter the MTC report date.',
   missionLength: 'AM007: Choose a mission length.',
   otherDuration: 'AM008: Enter a positive whole number for the custom length.',
@@ -75,6 +76,97 @@ function parseDate(text: string): Date | null | undefined {
   const [, month, day, year] = match.map(Number);
   const date = new Date(year, month - 1, day);
   return date.getMonth() === month - 1 && date.getDate() === day ? date : undefined;
+}
+
+function CalendarPicker({
+  calendarMonth,
+  selectedDate,
+  onMonthChange,
+  onSelectDate,
+}: {
+  calendarMonth: Date;
+  selectedDate: Date;
+  onMonthChange: (month: Date) => void;
+  onSelectDate: (date: Date) => void;
+}) {
+  const calendarDays = useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstWeekday = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    return Array.from({ length: 42 }, (_, index) => {
+      const date = new Date(year, month, index - firstWeekday + 1);
+      return { date, inMonth: date.getMonth() === month };
+    }).slice(0, Math.ceil((firstWeekday + daysInMonth) / 7) * 7);
+  }, [calendarMonth]);
+
+  return (
+    <View style={styles.webCalendar}>
+      <View style={styles.webCalendarHeader}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Previous year"
+          onPress={() => onMonthChange(new Date(calendarMonth.getFullYear() - 1, calendarMonth.getMonth(), 1))}
+          style={({ pressed }) => [styles.calendarNavButton, pressed && styles.pressed]}>
+          <Text style={styles.calendarNavText}>«</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Previous month"
+          onPress={() => onMonthChange(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))}
+          style={({ pressed }) => [styles.calendarNavButton, pressed && styles.pressed]}>
+          <Text style={styles.calendarNavText}>‹</Text>
+        </Pressable>
+        <Text style={styles.calendarMonthTitle}>
+          {calendarMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Next month"
+          onPress={() => onMonthChange(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))}
+          style={({ pressed }) => [styles.calendarNavButton, pressed && styles.pressed]}>
+          <Text style={styles.calendarNavText}>›</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Next year"
+          onPress={() => onMonthChange(new Date(calendarMonth.getFullYear() + 1, calendarMonth.getMonth(), 1))}
+          style={({ pressed }) => [styles.calendarNavButton, pressed && styles.pressed]}>
+          <Text style={styles.calendarNavText}>»</Text>
+        </Pressable>
+      </View>
+      <View style={styles.calendarGrid}>
+        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((day) => (
+          <View key={day} style={styles.calendarWeekday}>
+            <Text style={styles.calendarWeekdayText}>{day}</Text>
+          </View>
+        ))}
+        {calendarDays.map(({ date, inMonth }) => {
+          const selected = date.toDateString() === selectedDate.toDateString();
+          return (
+            <Pressable
+              key={`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`}
+              accessibilityRole="button"
+              accessibilityLabel={date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+              accessibilityState={{ selected }}
+              onPress={() => onSelectDate(date)}
+              style={({ pressed }) => [
+                styles.calendarDay,
+                !inMonth && styles.calendarDayOutside,
+                selected && styles.calendarDaySelected,
+                pressed && styles.pressed,
+              ]}>
+              <Text style={[
+                styles.calendarDayText,
+                !inMonth && styles.calendarDayOutsideText,
+                selected && styles.calendarDaySelectedText,
+              ]}>{date.getDate()}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
 }
 
 function Field({ label, hint, error, ...inputProps }: { label: string; hint?: string; error?: string } & TextInputProps) {
@@ -177,7 +269,7 @@ export default function AddMissionaryScreen() {
     const parsed = parseDate(initialMtcDateInput);
     return parsed instanceof Date ? parsed : new Date();
   });
-  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [datePickerTarget, setDatePickerTarget] = useState<DatePickerTarget | null>(null);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(pickerDate.getFullYear(), pickerDate.getMonth(), 1));
   const [missionLength, setMissionLength] = useState<MissionLengthChoice | ''>(
     savedLengthIsStandard ? savedLength as MissionLengthChoice : initialLengthMatch ? 'Other' : '',
@@ -237,6 +329,30 @@ export default function AddMissionaryScreen() {
       return next;
     });
   };
+  const openDatePicker = (target: DatePickerTarget) => {
+    if (datePickerTarget === target) {
+      setDatePickerTarget(null);
+      return;
+    }
+    const currentValue = target === 'assigned' ? assignedDate : mtcDate;
+    const parsed = parseDate(currentValue);
+    const selected = parsed instanceof Date ? parsed : new Date();
+    setPickerDate(selected);
+    setCalendarMonth(new Date(selected.getFullYear(), selected.getMonth(), 1));
+    setDatePickerTarget(target);
+  };
+  const selectPickerDate = (date: Date) => {
+    const formatted = `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}/${date.getFullYear()}`;
+    setPickerDate(date);
+    if (datePickerTarget === 'assigned') {
+      setAssignedDate(formatted);
+      clearErrors('assignedDate');
+    } else if (datePickerTarget === 'mtc') {
+      setMtcDate(formatted);
+      clearErrors('mtcDate');
+    }
+    setDatePickerTarget(null);
+  };
 
   useEffect(() => {
     let active = true;
@@ -269,18 +385,6 @@ export default function AddMissionaryScreen() {
       })
       .slice(0, 8);
   }, [missionName, missionOptions]);
-
-  const calendarDays = useMemo(() => {
-    const year = calendarMonth.getFullYear();
-    const month = calendarMonth.getMonth();
-    const firstWeekday = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const visibleDayCount = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
-    return Array.from({ length: visibleDayCount }, (_, index) => {
-      const date = new Date(year, month, index - firstWeekday + 1);
-      return { date, inMonth: date.getMonth() === month };
-    });
-  }, [calendarMonth]);
 
   const save = async () => {
     const nextErrors: Partial<Record<FieldErrorKey, string>> = {};
@@ -335,7 +439,9 @@ export default function AddMissionaryScreen() {
         missionLength: normalizedMissionLength,
         missionDetails: {
           companion: companion.trim() || null,
+          companionSince: savedDetails?.companionSince ?? null,
           area: area.trim() || null,
+          areaSince: savedDetails?.areaSince ?? null,
           leaders: leaders.trim() || null,
           office: office.trim() || null,
           // Not editable in the form; keep anything already saved.
@@ -507,126 +613,54 @@ export default function AddMissionaryScreen() {
                     : 'No matching mission. You can enter the name manually.'}
               </Text>
             )}
-            <Field
-              label="Mission assigned date *"
-              value={assignedDate}
-              onChangeText={(value) => {
-                setAssignedDate(value);
-                clearErrors('assignedDate');
-              }}
-              placeholder="MM/DD/YYYY"
-              hint="Date they received their mission call."
-              keyboardType="numbers-and-punctuation"
-              error={errors.assignedDate}
-            />
+            <View style={styles.field}>
+              <Text style={styles.label}>Mission call received date *</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={assignedDate ? `Choose mission call received date from calendar. Selected ${assignedDate}` : 'Choose mission call received date from calendar'}
+                accessibilityState={{ expanded: datePickerTarget === 'assigned' }}
+                onPress={() => openDatePicker('assigned')}
+                style={({ pressed }) => [styles.datePickerButton, pressed && styles.pressed]}>
+                <Text style={[styles.dropdownText, !assignedDate && styles.dropdownPlaceholder]}>
+                  {assignedDate || 'Choose a date'}
+                </Text>
+                <View style={styles.calendarIcon}>
+                  <View style={styles.calendarIconHeader} />
+                </View>
+              </Pressable>
+              {datePickerTarget === 'assigned' && (
+                <CalendarPicker
+                  calendarMonth={calendarMonth}
+                  selectedDate={pickerDate}
+                  onMonthChange={setCalendarMonth}
+                  onSelectDate={selectPickerDate}
+                />
+              )}
+              <Text style={styles.hint}>Date they received their mission call.</Text>
+              {!!errors.assignedDate && <Text accessibilityRole="alert" style={styles.error}>{errors.assignedDate}</Text>}
+            </View>
             <View style={styles.field}>
               <Text style={styles.label}>MTC report date *</Text>
-              {Platform.OS === 'web' ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Choose MTC report date from calendar"
-                  accessibilityState={{ expanded: showDatePicker }}
-                  onPress={() => {
-                    setCalendarMonth(new Date(pickerDate.getFullYear(), pickerDate.getMonth(), 1));
-                    setShowDatePicker((visible) => !visible);
-                  }}
-                  style={({ pressed }) => [styles.datePickerButton, pressed && styles.pressed]}>
-                  <Text style={[styles.dropdownText, !mtcDate && styles.dropdownPlaceholder]}>
-                    {mtcDate || 'Choose a date'}
-                  </Text>
-                  <View style={styles.calendarIcon}>
-                    <View style={styles.calendarIconHeader} />
-                  </View>
-                </Pressable>
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={mtcDate ? `Choose MTC report date from calendar. Selected ${mtcDate}` : 'Choose MTC report date from calendar'}
-                  accessibilityState={{ expanded: showDatePicker }}
-                  onPress={() => {
-                    setCalendarMonth(new Date(pickerDate.getFullYear(), pickerDate.getMonth(), 1));
-                    setShowDatePicker((visible) => !visible);
-                  }}
-                  style={({ pressed }) => [styles.datePickerButton, pressed && styles.pressed]}>
-                  <Text style={[styles.dropdownText, !mtcDate && styles.dropdownPlaceholder]}>
-                    {mtcDate || 'Choose date'}
-                  </Text>
-                  <View style={styles.calendarIcon}>
-                    <View style={styles.calendarIconHeader} />
-                  </View>
-                </Pressable>
-              )}
-              {showDatePicker && (
-                <View style={styles.webCalendar}>
-                  <View style={styles.webCalendarHeader}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Previous year"
-                      onPress={() => setCalendarMonth((current) => new Date(current.getFullYear() - 1, current.getMonth(), 1))}
-                      style={({ pressed }) => [styles.calendarNavButton, pressed && styles.pressed]}>
-                      <Text style={styles.calendarNavText}>«</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Previous month"
-                      onPress={() => setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}
-                      style={({ pressed }) => [styles.calendarNavButton, pressed && styles.pressed]}>
-                      <Text style={styles.calendarNavText}>‹</Text>
-                    </Pressable>
-                    <Text style={styles.calendarMonthTitle}>
-                      {calendarMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-                    </Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Next month"
-                      onPress={() => setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}
-                      style={({ pressed }) => [styles.calendarNavButton, pressed && styles.pressed]}>
-                      <Text style={styles.calendarNavText}>›</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Next year"
-                      onPress={() => setCalendarMonth((current) => new Date(current.getFullYear() + 1, current.getMonth(), 1))}
-                      style={({ pressed }) => [styles.calendarNavButton, pressed && styles.pressed]}>
-                      <Text style={styles.calendarNavText}>»</Text>
-                    </Pressable>
-                  </View>
-                  <View style={styles.calendarGrid}>
-                    {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((day) => (
-                      <View key={day} style={styles.calendarWeekday}>
-                        <Text style={styles.calendarWeekdayText}>{day}</Text>
-                      </View>
-                    ))}
-                    {calendarDays.map(({ date, inMonth }) => {
-                      const selected = date.toDateString() === pickerDate.toDateString() && Boolean(mtcDate);
-                      return (
-                        <Pressable
-                          key={`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`}
-                          accessibilityRole="button"
-                          accessibilityLabel={date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-                          accessibilityState={{ selected }}
-                          onPress={() => {
-                            setPickerDate(date);
-                            setMtcDate(`${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}/${date.getFullYear()}`);
-                            setShowDatePicker(false);
-                            clearErrors('mtcDate');
-                          }}
-                          style={({ pressed }) => [
-                            styles.calendarDay,
-                            !inMonth && styles.calendarDayOutside,
-                            selected && styles.calendarDaySelected,
-                            pressed && styles.pressed,
-                          ]}>
-                          <Text style={[
-                            styles.calendarDayText,
-                            !inMonth && styles.calendarDayOutsideText,
-                            selected && styles.calendarDaySelectedText,
-                          ]}>{date.getDate()}</Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={mtcDate ? `Choose MTC report date from calendar. Selected ${mtcDate}` : 'Choose MTC report date from calendar'}
+                accessibilityState={{ expanded: datePickerTarget === 'mtc' }}
+                onPress={() => openDatePicker('mtc')}
+                style={({ pressed }) => [styles.datePickerButton, pressed && styles.pressed]}>
+                <Text style={[styles.dropdownText, !mtcDate && styles.dropdownPlaceholder]}>
+                  {mtcDate || 'Choose a date'}
+                </Text>
+                <View style={styles.calendarIcon}>
+                  <View style={styles.calendarIconHeader} />
                 </View>
+              </Pressable>
+              {datePickerTarget === 'mtc' && (
+                <CalendarPicker
+                  calendarMonth={calendarMonth}
+                  selectedDate={pickerDate}
+                  onMonthChange={setCalendarMonth}
+                  onSelectDate={selectPickerDate}
+                />
               )}
               {!!errors.mtcDate && <Text accessibilityRole="alert" style={styles.error}>{errors.mtcDate}</Text>}
             </View>

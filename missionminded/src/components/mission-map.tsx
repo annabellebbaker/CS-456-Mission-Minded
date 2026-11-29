@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Image } from 'expo-image';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -9,7 +9,7 @@ import { colors, spacing } from '@/theme/colors';
 
 const TILE_SIZE = 256;
 const MAX_ZOOM = 14;
-const PADDING = 20;
+const PADDING = 28;
 // OpenStreetMap's standard tiles need no key but are only for light use with attribution
 // (https://operations.osmfoundation.org/policies/tiles/). Swap in a keyed provider before launch.
 const tileUrl = (z: number, x: number, y: number) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
@@ -74,9 +74,13 @@ function layoutMap(boundary: MissionBoundary, width: number, height: number) {
 }
 
 /** Shows a mission's outline on a basemap, fitted to whatever width it is given. */
-export function MissionMap({ boundary, height = 220 }: { boundary: MissionBoundary; height?: number }) {
+export function MissionMap({ boundary, height }: { boundary: MissionBoundary; height?: number }) {
   const [width, setWidth] = useState(0);
-  const map = width > 0 ? layoutMap(boundary, width, height) : null;
+  const mapHeight = height ?? width;
+  const map = useMemo(
+    () => width > 0 && mapHeight > 0 ? layoutMap(boundary, width, mapHeight) : null,
+    [boundary, width, mapHeight],
+  );
 
   const handleLayout = (event: LayoutChangeEvent) => setWidth(Math.round(event.nativeEvent.layout.width));
 
@@ -86,7 +90,7 @@ export function MissionMap({ boundary, height = 220 }: { boundary: MissionBounda
       accessibilityRole="image"
       accessibilityLabel={`Map of the ${boundary.name}, covering ${boundary.areas.join(', ')}`}
       onLayout={handleLayout}
-      style={[styles.frame, { height }]}>
+      style={[styles.frame, height === undefined ? styles.squareFrame : { height }]}>
       {map && (
         <>
           {map.tiles.map((tile) => (
@@ -97,7 +101,7 @@ export function MissionMap({ boundary, height = 220 }: { boundary: MissionBounda
               style={[styles.tile, { left: tile.left, top: tile.top, width: map.tileSize, height: map.tileSize }]}
             />
           ))}
-          <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+          <Svg width={width} height={mapHeight} style={StyleSheet.absoluteFill}>
             <Path
               d={map.path}
               fill={colors.lightBlue}
@@ -127,6 +131,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#EAF2F8',
   },
+  squareFrame: { aspectRatio: 1 },
   tile: { position: 'absolute' },
   label: {
     position: 'absolute',

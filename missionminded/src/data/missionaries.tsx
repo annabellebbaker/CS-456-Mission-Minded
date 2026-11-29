@@ -30,6 +30,7 @@ type MissionariesContextValue = {
     photos?: UpdatePhotoInput[];
   }) => Promise<void>;
   updateMissionary: (missionaryId: string, form: MissionaryForm) => Promise<void>;
+  updateMissionDetails: (missionaryId: string, details: Partial<MissionaryDetails['missionDetails']>) => Promise<void>;
   deleteMissionary: (missionaryId: string) => Promise<void>;
   updatePhaseMoment: (missionaryId: string, phase: MissionPhase, title: string, details: {
     date: string;
@@ -224,7 +225,9 @@ function normalizeMissionary(id: string, value: unknown): MissionaryDetails {
     updates,
     missionDetails: {
       companion: typeof details.companion === 'string' ? details.companion : null,
+      companionSince: typeof details.companionSince === 'string' ? details.companionSince : null,
       area: typeof details.area === 'string' ? details.area : null,
+      areaSince: typeof details.areaSince === 'string' ? details.areaSince : null,
       leaders: typeof details.leaders === 'string' ? details.leaders : null,
       office: typeof details.office === 'string' ? details.office : null,
       phone: typeof details.phone === 'string' ? details.phone : null,
@@ -456,6 +459,33 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
       : current);
   }, [missionaries, user]);
 
+  const updateMissionDetails = useCallback(async (
+    missionaryId: string,
+    changes: Partial<MissionaryDetails['missionDetails']>,
+  ) => {
+    if (!user) throw new Error('Sign in to update mission details.');
+    const existing = missionaries.find((item) => item.id === missionaryId);
+    if (!existing) throw new Error('Missionary not found.');
+    const missionDetails = { ...existing.missionDetails, ...changes };
+    const area = missionDetails.area?.trim();
+    const updated: MissionaryDetails = {
+      ...existing,
+      missionDetails,
+      ...(existing.phase === 'serving' ? { status: area ? `Serving in ${area}` : 'Serving' } : {}),
+    };
+
+    if (user.id !== PREVIEW_USER_ID) {
+      await saveWithTimeout(updateDoc(
+        doc(getFirebaseFirestore(), 'users', user.id, 'missionaries', missionaryId),
+        { missionDetails: omitUndefined(missionDetails) },
+      ));
+    }
+
+    setData((current) => current.userId === user.id
+      ? { ...current, missionaries: current.missionaries.map((item) => item.id === missionaryId ? updated : item) }
+      : current);
+  }, [missionaries, user]);
+
   const deleteMissionary = useCallback(async (missionaryId: string) => {
     if (!user) throw new Error('Sign in to delete a missionary.');
     if (user.id !== PREVIEW_USER_ID) {
@@ -557,6 +587,7 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
     addMissionary,
     addUpdate,
     updateMissionary,
+    updateMissionDetails,
     deleteMissionary,
     updatePhaseMoment,
     addPhaseMoment,

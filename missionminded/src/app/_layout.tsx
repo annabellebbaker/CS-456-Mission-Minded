@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { ScopeOne_400Regular } from '@expo-google-fonts/scope-one';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthProvider, useAuth } from '@/data/auth';
 import { MissionariesProvider } from '@/data/missionaries';
@@ -20,6 +21,7 @@ function RootStack() {
         <Stack.Protected guard={!!user}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="missionary/[id]" />
+          <Stack.Screen name="mission-map" />
           <Stack.Screen name="add-missionary" />
         </Stack.Protected>
         <Stack.Protected guard={!user}>
@@ -46,17 +48,20 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
 
   return (
-    <AuthProvider>
-      <MissionariesProvider>
-        <PhoneFrame>
-          <RootStack />
-        </PhoneFrame>
-      </MissionariesProvider>
-    </AuthProvider>
+    <GestureHandlerRootView style={styles.gestureRoot}>
+      <AuthProvider>
+        <MissionariesProvider>
+          <PhoneFrame>
+            <RootStack />
+          </PhoneFrame>
+        </MissionariesProvider>
+      </AuthProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
+  gestureRoot: { flex: 1 },
   safeArea: {
     flex: 1,
     backgroundColor: colors.brandSurface,

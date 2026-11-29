@@ -10,6 +10,7 @@ import {
 
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText as Text, AppTextInput as TextInput } from '@/components/app-text';
 import { useAuth } from '@/data/auth';
@@ -21,6 +22,7 @@ export default function LoginScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -107,17 +109,46 @@ export default function LoginScreen() {
 
             <View style={styles.field}>
               <Text style={styles.label}>PASSWORD</Text>
-              <TextInput
-                accessibilityLabel="Password"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                autoCapitalize="none"
-                textContentType="password"
-                returnKeyType="go"
-                onSubmitEditing={() => void handleLogin()}
-                style={styles.textInput}
-              />
+              <View style={styles.passwordInputContainer}>
+                <TextInput
+                  accessibilityLabel="Password"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!passwordVisible}
+                  underlineColorAndroid="transparent"
+                  autoCapitalize="none"
+                  textContentType="password"
+                  returnKeyType="go"
+                  onSubmitEditing={() => void handleLogin()}
+                  style={styles.passwordInput}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}
+                  accessibilityState={{ selected: passwordVisible }}
+                  hitSlop={8}
+                  onPress={() => setPasswordVisible((visible) => !visible)}
+                  style={styles.passwordVisibilityButton}>
+                  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                    <Path
+                      d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"
+                      stroke={colors.navy}
+                      strokeWidth={1.8}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <Circle cx={12} cy={12} r={3} stroke={colors.navy} strokeWidth={1.8} />
+                    {!passwordVisible && (
+                      <Path
+                        d="m4 20 16-16"
+                        stroke={colors.navy}
+                        strokeWidth={1.8}
+                        strokeLinecap="round"
+                      />
+                    )}
+                  </Svg>
+                </Pressable>
+              </View>
             </View>
 
             {!!error && (
@@ -209,6 +240,32 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 15,
     backgroundColor: colors.white,
+  },
+  passwordInputContainer: {
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 9,
+    overflow: 'hidden',
+    backgroundColor: colors.white,
+  },
+  passwordInput: {
+    flex: 1,
+    minHeight: 44,
+    paddingLeft: spacing.md,
+    borderWidth: 0,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
+    color: colors.text,
+    fontSize: 15,
+  },
+  passwordVisibilityButton: {
+    width: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   error: {
     color: '#FFE3E3',
