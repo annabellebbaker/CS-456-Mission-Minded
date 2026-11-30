@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { AppText as Text } from "@/components/app-text";
 import { getCountdownParts, getNextMilestone } from "@/data/countdown";
@@ -49,18 +50,53 @@ function getBundledImage(missionary: MissionaryDetails): number | undefined {
 
 /** Big day count over the photo, like "21 DAYS UNTIL home". */
 function Countdown({ missionary, now }: { missionary: MissionaryDetails; now: Date }) {
+  // Phones get smaller type so the number and caption fit inside the 190px card.
+  const compact = useWindowDimensions().width < 500;
   const target = getNextMilestone(missionary, now);
   if (!target) return null;
   const { days } = getCountdownParts(target.date, now);
 
   return (
     <View accessible accessibilityLabel={`${days} ${days === 1 ? "day" : "days"} until ${target.label} for ${missionary.name}`}>
-      <Text style={styles.countdownNumber}>{days}</Text>
+      <Text style={[styles.countdownNumber, compact && styles.countdownNumberCompact]}>{days}</Text>
       <View style={styles.countdownCaption}>
-        <Text style={styles.countdownUnit}>{days === 1 ? "DAY" : "DAYS"} UNTIL </Text>
-        <Text style={styles.countdownTarget} numberOfLines={1}>{target.label}</Text>
+        <Text style={[styles.countdownUnit, compact && styles.countdownUnitCompact]}>{days === 1 ? "DAY" : "DAYS"} UNTIL </Text>
+        <Text
+          style={[styles.countdownTarget, compact && styles.countdownTargetCompact]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+        >
+          {target.label}
+        </Text>
       </View>
     </View>
+  );
+}
+
+type ActionIconName = NonNullable<SymbolViewProps["name"]>;
+
+/** Same icons as the Missionary and Updates tabs, so the buttons point at the pages they open. */
+const detailsIcon: ActionIconName = { ios: "globe.americas.fill", android: "public", web: "public" };
+const updatesIcon: ActionIconName = { ios: "book.closed.fill", android: "menu_book", web: "menu_book" };
+
+function ActionButton({ label, accessibilityLabel, icon, onPress }: {
+  label: string;
+  accessibilityLabel: string;
+  icon: ActionIconName;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={8}
+      onPress={onPress}
+      style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
+    >
+      <SymbolView name={icon} tintColor={colors.white} size={13} />
+      <Text style={styles.actionText}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -126,24 +162,18 @@ function InspirationCard({
             <Countdown missionary={missionary} now={now} />
           </View>
           <View style={styles.cardActions}>
-            <Pressable
-              accessibilityRole="button"
+            <ActionButton
+              label="Details"
               accessibilityLabel={`Mission details for ${missionary.name}`}
-              hitSlop={8}
+              icon={detailsIcon}
               onPress={() => openTab("/missionary")}
-              style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
-            >
-              <Text style={styles.actionText}>Details</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
+            />
+            <ActionButton
+              label="Updates"
               accessibilityLabel={`Updates for ${missionary.name}`}
-              hitSlop={8}
+              icon={updatesIcon}
               onPress={() => openTab("/updates")}
-              style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
-            >
-              <Text style={styles.actionText}>Updates</Text>
-            </Pressable>
+            />
           </View>
         </View>
       )}
@@ -171,7 +201,9 @@ function AddMissionaryCard({ image, label }: { image: number; label: string }) {
       />
       <View style={styles.addCardContent} pointerEvents="none">
         <View style={styles.addCardPlus}>
-          <Text style={styles.addCardPlusText}>+</Text>
+          {/* Two bars instead of a "+" glyph, so it sits dead-center regardless of font metrics. */}
+          <View style={styles.addCardPlusBarH} />
+          <View style={styles.addCardPlusBarV} />
         </View>
         <Text style={styles.addCardLabel}>{label}</Text>
       </View>
@@ -317,7 +349,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
-  addCardPlusText: { color: colors.navy, fontSize: 32, lineHeight: 36, fontWeight: "300" },
+  addCardPlusBarH: { position: "absolute", width: 22, height: 2.5, borderRadius: 2, backgroundColor: colors.navy },
+  addCardPlusBarV: { position: "absolute", width: 2.5, height: 22, borderRadius: 2, backgroundColor: colors.navy },
   addCardLabel: { color: colors.navy, fontSize: 14, fontWeight: "700", letterSpacing: 0.3 },
   cardUnavailable: { opacity: 0.7 },
   cardImage: {
@@ -340,13 +373,18 @@ const styles = StyleSheet.create({
   countdownColumn: { flex: 1, minWidth: 0, justifyContent: "flex-start" },
   countdownNumber: {
     color: colors.white,
+    // ScopeOne's glyphs need ~1.38x their size in line height (ascent 0.928 + descent 0.455 em);
+    // anything tighter clips the top of the digits. Digits have no descenders, so the negative
+    // margin pulls the caption back up into that empty space.
     fontSize: 84,
-    lineHeight: 88,
+    lineHeight: 116,
+    marginBottom: -20,
     fontWeight: "300",
     letterSpacing: -1,
     opacity: 0.95,
     ...textShadow,
   },
+  countdownNumberCompact: { fontSize: 64, lineHeight: 88, marginBottom: -15 },
   countdownCaption: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap" },
   countdownUnit: {
     color: colors.white,
@@ -354,6 +392,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     ...textShadow,
   },
+  countdownUnitCompact: { fontSize: 16 },
   countdownTarget: {
     color: colors.white,
     fontSize: 24,
@@ -363,16 +402,20 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     ...textShadow,
   },
-  // Small white pills stacked on the right edge.
+  countdownTargetCompact: { fontSize: 18, flexShrink: 1 },
+  // Brand-blue pills stacked on the right edge.
   cardActions: { justifyContent: "flex-end", alignItems: "flex-end", gap: 6 },
   actionButton: {
-    minWidth: 72,
+    minWidth: 84,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: "rgba(255, 255, 255, 0.92)",
+    backgroundColor: colors.brandBlue,
   },
   actionPressed: { opacity: 0.75 },
-  actionText: { color: colors.navy, fontSize: 11, fontWeight: "700", letterSpacing: 0.3 },
+  actionText: { color: colors.white, fontSize: 11, fontWeight: "700", letterSpacing: 0.3 },
 });
