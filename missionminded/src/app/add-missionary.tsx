@@ -25,6 +25,7 @@ import {
 import { getBundledMissionCatalog, loadMissionCatalog, type MissionCatalogEntry } from '@/data/mission-catalog';
 import { DATABASE_TIMEOUT, PHOTO_TOO_LARGE, PHOTO_UPLOAD_FAILED, useMissionaries } from '@/data/missionaries';
 import { pickerBase64Option, usePhotoUri } from '@/data/photo-store';
+import { CENTERED_PHOTO, PhotoPositioner } from '@/components/photo-positioner';
 import { colors, spacing } from '@/theme/colors';
 
 const titles = ['Elder', 'Sister'] as const;
@@ -444,6 +445,9 @@ export default function AddMissionaryScreen() {
   const [photoError, setPhotoError] = useState('');
   const savedPhotoUri = usePhotoUri(missionaryToEdit?.photoUrl);
   const photoPreviewUri = photo === undefined ? savedPhotoUri : photo?.uri;
+  const [photoPosition, setPhotoPosition] = useState(missionaryToEdit?.photoPosition ?? CENTERED_PHOTO);
+  // Paused while dragging the photo so the page doesn't scroll along with it.
+  const [draggingPhoto, setDraggingPhoto] = useState(false);
 
   const pickPhoto = async () => {
     setPhotoError('');
@@ -464,6 +468,7 @@ export default function AddMissionaryScreen() {
         return;
       }
       setPhoto(asset);
+      setPhotoPosition(CENTERED_PHOTO);
     } catch {
       setPhotoError('Could not open your photos. Please try again.');
     } finally {
@@ -630,6 +635,7 @@ export default function AddMissionaryScreen() {
           email: savedDetails?.email ?? null,
         },
         ...(photo !== undefined ? { photo: photo ? { uri: photo.uri, mimeType: photo.mimeType, base64: photo.base64 } : null } : {}),
+        ...(photoPreviewUri ? { photoPosition } : {}),
         ...(!editId && linkedEntry ? { linkedCode: linkedEntry.code } : {}),
       };
       if (editId) {
@@ -659,7 +665,7 @@ export default function AddMissionaryScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" scrollEnabled={!draggingPhoto}>
         <View style={styles.content}>
           <Pressable accessibilityRole="button" onPress={goBack} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
             <Text style={styles.backText}>‹  Back</Text>
@@ -693,10 +699,18 @@ export default function AddMissionaryScreen() {
           <View style={styles.card}>
             <View style={styles.photoField}>
               <Text style={styles.label}>Missionary photo (optional)</Text>
-              {photoPreviewUri || (photo === undefined && linkedEntry?.demoPhoto) ? (
+              {photoPreviewUri ? (
+                <PhotoPositioner
+                  source={{ uri: photoPreviewUri }}
+                  position={photoPosition}
+                  onChange={setPhotoPosition}
+                  onDraggingChange={setDraggingPhoto}
+                  style={styles.photoPreview}
+                />
+              ) : photo === undefined && linkedEntry?.demoPhoto ? (
                 <Image
                   accessibilityLabel="Missionary photo preview"
-                  source={photoPreviewUri ? { uri: photoPreviewUri } : linkedEntry?.demoPhoto}
+                  source={linkedEntry.demoPhoto}
                   contentFit="cover"
                   style={styles.photoPreview}
                 />
@@ -957,7 +971,8 @@ const styles = StyleSheet.create({
   mutedText: { color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
   card: { gap: spacing.lg, padding: spacing.lg, borderWidth: 1, borderColor: '#D6DEE6', borderRadius: 16 },
   photoField: { gap: spacing.sm },
-  photoPreview: { width: '100%', aspectRatio: 3 / 2, borderRadius: 12, backgroundColor: '#F4F6F8' },
+  // Same height as the home page card, so the framing here is what shows there.
+  photoPreview: { width: '100%', height: 190, borderRadius: 12, backgroundColor: '#F4F6F8' },
   photoActions: { flexDirection: 'row', gap: spacing.sm },
   photoButtonFlex: { flex: 1 },
   removePhotoButton: { borderColor: '#A12626' },

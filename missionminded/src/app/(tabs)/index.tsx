@@ -4,6 +4,7 @@ import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { AppText as Text } from "@/components/app-text";
+import { photoContentPosition } from "@/components/photo-positioner";
 import { getCountdownParts, getNextMilestone } from "@/data/countdown";
 import { useMissionaries } from "@/data/missionaries";
 import { usePhotoUri } from "@/data/photo-store";
@@ -142,6 +143,7 @@ function InspirationCard({
             source={image}
             style={[StyleSheet.absoluteFill, styles.cardImage]}
             contentFit="cover"
+            contentPosition={uploadedUri ? photoContentPosition(missionary?.photoPosition) : "center"}
             transition={150}
           />
         ) : (

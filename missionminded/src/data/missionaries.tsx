@@ -19,6 +19,7 @@ import {
   type PhaseMoment,
   type MissionPhase,
   type MissionaryDetails,
+  type PhotoPosition,
 } from '@/data/repository';
 
 type MissionariesContextValue = {
@@ -76,6 +77,14 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function asString(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
+}
+
+/** A saved photo position, or undefined when it's missing or malformed. */
+function readPhotoPosition(value: unknown): PhotoPosition | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { x, y } = value as Record<string, unknown>;
+  if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+  return { x: Math.min(100, Math.max(0, x)), y: Math.min(100, Math.max(0, y)) };
 }
 
 export { PHOTO_TOO_LARGE, PHOTO_UPLOAD_FAILED } from '@/data/photo-store';
@@ -210,6 +219,7 @@ function normalizeMissionary(id: string, value: unknown): MissionaryDetails {
     ...(/^\d{8}$/.test(asString(raw.code)) ? { code: asString(raw.code), isCodeOwner: raw.isCodeOwner !== false } : {}),
     ...(asString(raw.photoUrl) ? { photoUrl: asString(raw.photoUrl) } : {}),
     ...(asString(raw.photoPath) ? { photoPath: asString(raw.photoPath) } : {}),
+    ...(readPhotoPosition(raw.photoPosition) ? { photoPosition: readPhotoPosition(raw.photoPosition) } : {}),
     missionName: asString(raw.missionName, 'Mission not yet known'),
     missionLength,
     missionId: asString(raw.missionId),
@@ -444,7 +454,11 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
     if (form.photo === null) {
       delete updated.photoUrl;
       delete updated.photoPath;
-    } else if (form.photo) {
+      delete updated.photoPosition;
+    } else {
+      if (form.photoPosition) updated.photoPosition = form.photoPosition;
+    }
+    if (form.photo) {
       if (isPreview) {
         updated.photoUrl = form.photo.uri;
       } else {
@@ -460,7 +474,7 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
           doc(getFirebaseFirestore(), 'users', user.id, 'missionaries', missionaryId),
           {
             ...omitUndefined(updated) as Record<string, unknown>,
-            ...(form.photo === null ? { photoUrl: deleteField(), photoPath: deleteField() } : {}),
+            ...(form.photo === null ? { photoUrl: deleteField(), photoPath: deleteField(), photoPosition: deleteField() } : {}),
             journal: deleteField(),
             mainSupporter: deleteField(),
             isMainFollower: deleteField(),

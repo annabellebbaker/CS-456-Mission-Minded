@@ -69,6 +69,8 @@ export type MissionaryDetails = {
   photoUrl?: string;
   /** Storage path of `photoUrl`, so the old file can be deleted when the photo changes. */
   photoPath?: string;
+  /** Where the photo is framed on the home card, as CSS-style object-position percentages (0–100). Centered when missing. */
+  photoPosition?: PhotoPosition;
   missionName: string;
   missionLength: string;
   /** Mission catalog ID. Used to look up the boundary map (bundled or loaded on demand). */
@@ -295,6 +297,9 @@ export function getSampleMissionaries(): MissionaryDetails[] {
   );
 }
 
+/** 0 = left/top edge of the photo showing, 100 = right/bottom edge, 50 = centered. */
+export type PhotoPosition = { x: number; y: number };
+
 export type MissionaryForm = {
   title: 'Elder' | 'Sister';
   firstName: string;
@@ -310,6 +315,8 @@ export type MissionaryForm = {
   missionDetails?: MissionaryDetails['missionDetails'];
   /** A newly picked photo to upload. Leave undefined to keep the current photo; null removes it. */
   photo?: { uri: string; mimeType?: string | null } | null;
+  /** How the supporter dragged the photo into place. Leave undefined to keep the saved position. */
+  photoPosition?: PhotoPosition;
   /** Set when the supporter found an existing missionary by code or name. Reuses that code. */
   linkedCode?: string;
 };
@@ -522,6 +529,7 @@ export function buildMissionary(form: MissionaryForm, today = new Date()): Missi
     lastName,
     relationship: form.relationship.trim(),
     ...(form.linkedCode ? { code: form.linkedCode, isCodeOwner: false } : {}),
+    ...(form.photo && form.photoPosition ? { photoPosition: form.photoPosition } : {}),
     missionName: form.missionName.trim(),
     missionLength: form.missionLength,
     missionId: form.missionId?.trim() ?? '',
