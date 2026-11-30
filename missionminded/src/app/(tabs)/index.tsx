@@ -161,6 +161,13 @@ function InspirationCard({
       {missionary && (
         <View style={styles.cardOverlay} pointerEvents="box-none">
           <View style={styles.countdownColumn} pointerEvents="none">
+            {/* ScopeOne has no bold weight, so a second copy nudged 0.7px over thickens the strokes a little. */}
+            <View style={styles.cardNameWrap}>
+              <Text style={styles.cardName} numberOfLines={1}>{missionary.shortName}</Text>
+              <Text style={[styles.cardName, styles.cardNameOverlay]} numberOfLines={1} aria-hidden>
+                {missionary.shortName}
+              </Text>
+            </View>
             <Countdown missionary={missionary} now={now} />
           </View>
           <View style={styles.cardActions}>
@@ -372,7 +379,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     padding: spacing.lg,
   },
-  countdownColumn: { flex: 1, minWidth: 0, justifyContent: "flex-start" },
+  // Name and countdown stack at the bottom, lining up with the buttons.
+  countdownColumn: { flex: 1, minWidth: 0, justifyContent: "flex-end" },
   countdownNumber: {
     color: colors.white,
     // ScopeOne's glyphs need ~1.38x their size in line height (ascent 0.928 + descent 0.455 em);
@@ -386,8 +394,25 @@ const styles = StyleSheet.create({
     opacity: 0.95,
     ...textShadow,
   },
+  // "Elder Taylor" above the countdown. The number's tall line box adds space under it, so no gap needed.
+  cardNameWrap: { marginBottom: -8 },
+  cardName: {
+    color: colors.white,
+    fontSize: 20,
+    letterSpacing: 0.4,
+    ...textShadow,
+  },
+  cardNameOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0.7,
+    right: -0.7,
+    textShadowColor: "transparent",
+  },
   countdownNumberCompact: { fontSize: 64, lineHeight: 88, marginBottom: -15 },
-  countdownCaption: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap" },
+  // ScopeOne leaves ~0.45em of empty descender space under the text; the negative margin
+  // lets the caption's letters, not that empty space, line up with the bottom of the buttons.
+  countdownCaption: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", marginBottom: -6 },
   countdownUnit: {
     color: colors.white,
     fontSize: 22,
@@ -400,6 +425,8 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontStyle: "italic",
     fontWeight: "700",
+    // Capitalized to match "DAYS UNTIL", e.g. "DAYS UNTIL HOME".
+    textTransform: "uppercase",
     // Italic letters lean past their box; without this the single-line clip cuts off the last letter.
     paddingRight: 6,
     ...textShadow,
