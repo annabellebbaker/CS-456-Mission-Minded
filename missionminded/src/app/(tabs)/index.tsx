@@ -181,11 +181,8 @@ function InspirationCard({
   );
 }
 
-/**
- * Faded example photo with a "+" that opens the add form. Shown on its own when nobody has
- * been added yet, and after the real cards so there's always a way to add another.
- */
-function AddMissionaryCard({ image, label }: { image: number; label: string }) {
+/** Add shortcut to the form, shown even when no missionaries have been added yet. */
+function AddMissionaryCard({ label }: { label: string }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -193,12 +190,6 @@ function AddMissionaryCard({ image, label }: { image: number; label: string }) {
       onPress={() => router.push("/add-missionary")}
       style={({ pressed }) => [styles.card, styles.addCard, pressed && styles.cardPressed]}
     >
-      <Image
-        accessible={false}
-        source={image}
-        style={[StyleSheet.absoluteFill, styles.cardImage, styles.addCardImage]}
-        contentFit="cover"
-      />
       <View style={styles.addCardContent} pointerEvents="none">
         <View style={styles.addCardPlus}>
           {/* Two bars instead of a "+" glyph, so it sits dead-center regardless of font metrics. */}
@@ -256,11 +247,11 @@ export default function HomeScreen() {
                   now={now}
                 />
               ))}
-              {/* Faded example photos with a "+", so there's always room to add someone. */}
+              {/* Add shortcuts, so there's always room to add someone. */}
               {Array.from({ length: getPlaceholderCount(missionaries.length) }, (_, index) => {
                 const card = inspirationCards[(missionaries.length + index) % inspirationCards.length];
                 const label = missionaries.length === 0 && index === 0 ? "Add a missionary" : "Add another missionary";
-                return <AddMissionaryCard key={`add-${card.id}`} image={card.image} label={label} />;
+                return <AddMissionaryCard key={`add-${card.id}`} label={label} />;
               })}
             </View>
           </View>
@@ -329,12 +320,11 @@ const styles = StyleSheet.create({
   emptyTitle: { color: colors.navy, fontSize: 22, fontWeight: "700" },
   emptyCaption: { color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
   addCard: {
-    backgroundColor: "#E3ECF6",
+    backgroundColor: "rgba(136, 176, 224, 0.4)",
     borderWidth: 1.5,
     borderStyle: "dashed",
     borderColor: "rgba(10, 50, 85, 0.25)",
   },
-  addCardImage: { opacity: 0.22 },
   addCardContent: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", gap: spacing.sm },
   addCardPlus: {
     width: 56,
