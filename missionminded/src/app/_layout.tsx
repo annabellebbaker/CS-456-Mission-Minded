@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { ScopeOne_400Regular } from '@expo-google-fonts/scope-one';
+import { McLaren_400Regular } from '@expo-google-fonts/mclaren/400Regular';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -44,7 +45,10 @@ function PhoneFrame({ children }: { children: ReactNode }) {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({ ScopeOne: ScopeOne_400Regular });
+  const [fontsLoaded, fontError] = useFonts({
+    ScopeOne: ScopeOne_400Regular,
+    McLaren_400Regular,
+  });
   if (!fontsLoaded && !fontError) return null;
 
   return (

@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   },
   addCardPlusBarH: { position: "absolute", width: 22, height: 2.5, borderRadius: 2, backgroundColor: colors.navy },
   addCardPlusBarV: { position: "absolute", width: 2.5, height: 22, borderRadius: 2, backgroundColor: colors.navy },
-  addCardLabel: { color: colors.navy, fontSize: 14, fontWeight: "700", letterSpacing: 0.3 },
+  addCardLabel: { color: colors.navy, fontFamily: "McLaren_400Regular", fontSize: 14, fontWeight: "700", letterSpacing: 0.3 },
   cardUnavailable: { opacity: 0.7 },
   cardImage: {
     borderRadius: 20,
@@ -363,13 +363,11 @@ const styles = StyleSheet.create({
   countdownColumn: { flex: 1, minWidth: 0, justifyContent: "flex-start" },
   countdownNumber: {
     color: colors.white,
-    // ScopeOne's glyphs need ~1.38x their size in line height (ascent 0.928 + descent 0.455 em);
-    // anything tighter clips the top of the digits. Digits have no descenders, so the negative
-    // margin pulls the caption back up into that empty space.
+    fontFamily: "McLaren_400Regular",
     fontSize: 84,
     lineHeight: 116,
     marginBottom: -20,
-    fontWeight: "300",
+    fontWeight: "700",
     letterSpacing: -1,
     opacity: 0.95,
     ...textShadow,
@@ -378,6 +376,7 @@ const styles = StyleSheet.create({
   countdownCaption: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap" },
   countdownUnit: {
     color: colors.white,
+    fontFamily: "McLaren_400Regular",
     fontSize: 22,
     letterSpacing: 1,
     ...textShadow,
@@ -385,6 +384,7 @@ const styles = StyleSheet.create({
   countdownUnitCompact: { fontSize: 16 },
   countdownTarget: {
     color: colors.white,
+    fontFamily: "McLaren_400Regular",
     fontSize: 24,
     fontStyle: "italic",
     fontWeight: "700",
@@ -407,5 +407,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandBlue,
   },
   actionPressed: { opacity: 0.75 },
-  actionText: { color: colors.white, fontSize: 11, fontWeight: "700", letterSpacing: 0.3 },
+  actionText: { color: colors.white, fontFamily: "McLaren_400Regular", fontSize: 11, fontWeight: "700", letterSpacing: 0.3 },
 });
