@@ -186,6 +186,19 @@ function fromStored(value: Record<string, unknown>): DirectoryEntry | null {
   };
 }
 
+/** Explains a failed directory write in the console, so a rules problem isn't silent. */
+export function warnDirectoryError(message: string, error: unknown) {
+  if ((error as { code?: string })?.code === 'permission-denied') {
+    console.error(
+      `${message} Firestore rules are blocking the ${DIRECTORY_COLLECTION} collection. `
+      + 'Publish missionminded/firestore.rules in Firebase Console > Firestore Database > Rules.',
+      error,
+    );
+    return;
+  }
+  console.warn(message, error);
+}
+
 /** Picks an unused code and saves the missionary's directory card. Returns the code. */
 export async function claimMissionaryCode(ownerId: string, missionary: MissionaryDetails, isPreview: boolean): Promise<string> {
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -217,7 +230,7 @@ export async function syncDirectoryEntry(ownerId: string, missionary: Missionary
   try {
     await setDoc(doc(getFirebaseFirestore(), DIRECTORY_COLLECTION, code), toStoredEntry(ownerId, missionary, code));
   } catch (error) {
-    console.warn('Could not update the missionary directory.', error);
+    warnDirectoryError('Could not update the missionary directory.', error);
   }
 }
 
@@ -231,7 +244,7 @@ export async function deleteDirectoryEntry(missionary: MissionaryDetails | undef
   try {
     await deleteDoc(doc(getFirebaseFirestore(), DIRECTORY_COLLECTION, missionary.code));
   } catch (error) {
-    console.warn('Could not remove the missionary from the directory.', error);
+    warnDirectoryError('Could not remove the missionary from the directory.', error);
   }
 }
 
@@ -264,7 +277,7 @@ export async function searchMissionaryDirectory(text: string, isPreview: boolean
       const prefix = (field: string) => query(
         directory,
         where(field, '>=', search),
-        where(field, '<=', `${search}`),
+        where(field, '<=', `${search}\uf8ff`),
         limit(SEARCH_LIMIT),
       );
       const [byName, byLastName] = await withTimeout(
@@ -278,7 +291,7 @@ export async function searchMissionaryDirectory(text: string, isPreview: boolean
       }
     }
   } catch (error) {
-    console.warn('Missionary search failed.', error);
+    warnDirectoryError('Missionary search failed.', error);
     if (!local.length) throw error;
   }
 

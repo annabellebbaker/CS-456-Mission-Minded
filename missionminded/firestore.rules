@@ -1,0 +1,46 @@
+rules_version = '2';
+
+// Firestore security rules for MissionMinded.
+// Paste into Firebase Console > Firestore Database > Rules and click Publish,
+// or deploy with `firebase deploy --only firestore:rules` from this folder.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Each supporter's own data: profile, missionaries, checklist, photos.
+    match /users/{userId}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+    match /users/{userId} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    // Public missionary cards, keyed by the 8-digit code (missionary-code.ts).
+    // Any signed-in supporter can look one up; only the person who created it can change it.
+    match /missionaryDirectory/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && code.matches('^[1-9][0-9]{7}$')
+        && request.resource.data.code == code
+        && request.resource.data.ownerId == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.code == code;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Shared mission list used by the Add a Missionary form.
+    match /missions/{missionId} {
+      allow read: if true;
+    }
+
+    // Cached mission boundary outlines (mission-boundary-loader.ts).
+    match /missionBoundaries/{key} {
+      allow read: if true;
+      allow write: if signedIn();
+    }
+  }
+}

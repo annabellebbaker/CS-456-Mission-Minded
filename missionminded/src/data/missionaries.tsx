@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { PREVIEW_USER_ID, useAuth } from '@/data/auth';
 import { getFirebaseFirestore, withTimeout } from '@/data/firebase';
-import { claimMissionaryCode, deleteDirectoryEntry, syncDirectoryEntry } from '@/data/missionary-code';
+import { claimMissionaryCode, deleteDirectoryEntry, syncDirectoryEntry, warnDirectoryError } from '@/data/missionary-code';
 import { deletePhoto, savePhoto, type PickedPhoto } from '@/data/photo-store';
 import {
   buildMissionary,
@@ -283,7 +283,7 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
         codeBackfillTried.current.add(missionary.id);
         void claimMissionaryCode(user.id, missionary, false)
           .then((code) => updateDoc(doc(db, 'users', user.id, 'missionaries', missionary.id), { code, isCodeOwner: true }))
-          .catch((error) => console.warn('Could not give this missionary a code yet.', error));
+          .catch((error) => warnDirectoryError('Could not give this missionary a code yet.', error));
       }
       setData((current) => ({
         userId: user.id,
@@ -322,7 +322,7 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
         missionary = { ...missionary, code, isCodeOwner: true };
       } catch (error) {
         // Not fatal: the code is filled in the next time the list loads.
-        console.warn('Could not save a missionary code.', error);
+        warnDirectoryError('Could not save a missionary code.', error);
       }
     }
     if (isPreview) {
