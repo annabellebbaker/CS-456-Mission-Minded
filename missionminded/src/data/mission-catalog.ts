@@ -6,12 +6,14 @@ import missionCatalogSnapshot from '@/data/mission-catalog.json';
 export type MissionCatalogEntry = {
   id: string;
   name: string;
+  sourceName?: string;
   region?: string;
 };
 
 const bundledMissionCatalog: MissionCatalogEntry[] = missionCatalogSnapshot.entries.map((entry) => ({
   id: entry.id,
   name: entry.name,
+  sourceName: entry.sourceName,
   region: entry.region,
 }));
 
@@ -32,6 +34,11 @@ export async function loadMissionCatalog(): Promise<MissionCatalogEntry[]> {
       entriesById.set(item.id, {
         id: item.id,
         name: value.name.trim(),
+        ...(typeof value.sourceName === 'string'
+          ? { sourceName: value.sourceName }
+          : bundled?.sourceName
+            ? { sourceName: bundled.sourceName }
+            : {}),
         ...(typeof value.region === 'string'
           ? { region: value.region }
           : bundled?.region

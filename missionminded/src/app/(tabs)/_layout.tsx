@@ -50,14 +50,14 @@ export default function TabLayout() {
         name="missionary"
         options={{
           title: 'Missionary',
-          tabBarIcon: tabIcon({ ios: 'globe.americas.fill', android: 'public', web: 'public' }),
+          tabBarIcon: tabIcon({ ios: 'person.crop.circle.fill', android: 'account_circle', web: 'account_circle' }),
         }}
       />
       <Tabs.Screen
         name="updates"
         options={{
           title: 'Updates',
-          tabBarIcon: tabIcon({ ios: 'book.closed.fill', android: 'menu_book', web: 'menu_book' }),
+          tabBarIcon: tabIcon({ ios: 'bubble.left.and.bubble.right.fill', android: 'chat_bubble', web: 'chat_bubble' }),
         }}
       />
       <Tabs.Screen

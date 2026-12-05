@@ -36,7 +36,7 @@ import {
   PHOTO_UPLOAD_FAILED,
   useMissionaries,
 } from "@/data/missionaries";
-import { pickerBase64Option, usePhotoUri } from "@/data/photo-store";
+import { pickerBase64Option } from "@/data/photo-store";
 import { colors, spacing } from "@/theme/colors";
 
 const titles = ["Elder", "Sister"] as const;
@@ -57,7 +57,9 @@ type FieldErrorKey =
   | "mtcDate"
   | "missionLength"
   | "otherDuration"
-  | "otherUnit";
+  | "otherUnit"
+  | "coverPhoto"
+  | "profilePhoto";
 
 const eighteenMonthDayEquivalents = new Set([540, 546, 547, 548, 549, 550]);
 const twentyFourMonthDayEquivalents = new Set([720, 730, 731]);
@@ -96,6 +98,8 @@ const errorMessages: Record<
   otherDuration18: "Choose 18 months",
   otherDuration24: "Choose 24 months",
   otherUnit: "AM009: Choose days or months.",
+  coverPhoto: "Upload a missionary cover photo.",
+  profilePhoto: "Upload a missionary profile picture.",
   mtcDateInvalid: "AM010: Use a real date in MM / DD / YYYY format.",
   save: "AM011: Could not save. Check your connection and try again.",
 };
@@ -642,39 +646,12 @@ export default function AddMissionaryScreen() {
   const [photo, setPhoto] = useState<
     ImagePicker.ImagePickerAsset | null | undefined
   >(undefined);
+  const [profilePhoto, setProfilePhoto] = useState<
+    ImagePicker.ImagePickerAsset | null | undefined
+  >(undefined);
   const [pickingPhoto, setPickingPhoto] = useState(false);
-  const [photoError, setPhotoError] = useState("");
-  const savedPhotoUri = usePhotoUri(missionaryToEdit?.photoUrl);
-  const photoPreviewUri = photo === undefined ? savedPhotoUri : photo?.uri;
-
-  const pickPhoto = async () => {
-    setPhotoError("");
-    setPickingPhoto(true);
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        // Matches the wide home page card.
-        aspect: [3, 2],
-        quality: pickerBase64Option ? 0.5 : 0.8,
-        base64: pickerBase64Option,
-      });
-      if (result.canceled) return;
-      const asset = result.assets[0];
-      if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) {
-        setPhotoError("Choose a photo smaller than 10 MB.");
-        return;
-      }
-      setPhoto(asset);
-    } catch {
-      setPhotoError("Could not open your photos. Please try again.");
-    } finally {
-      setPickingPhoto(false);
-    }
-  };
-
-  const goBack = () =>
-    router.canGoBack() ? router.back() : router.replace("/");
+  const [coverPhotoError, setCoverPhotoError] = useState("");
+  const [profilePhotoError, setProfilePhotoError] = useState("");
   const clearErrors = (...keys: FieldErrorKey[]) => {
     setErrors((current) => {
       const next = { ...current };
@@ -682,6 +659,39 @@ export default function AddMissionaryScreen() {
       return next;
     });
   };
+
+  const pickPhoto = async (kind: "cover" | "profile") => {
+    const setPickerError =
+      kind === "cover" ? setCoverPhotoError : setProfilePhotoError;
+    const setSelectedPhoto = kind === "cover" ? setPhoto : setProfilePhoto;
+    const errorKey = kind === "cover" ? "coverPhoto" : "profilePhoto";
+    setPickerError("");
+    setPickingPhoto(true);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: kind === "cover" ? [3, 2] : [1, 1],
+        quality: pickerBase64Option ? 0.5 : 0.8,
+        base64: pickerBase64Option,
+      });
+      if (result.canceled) return;
+      const asset = result.assets[0];
+      if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) {
+        setPickerError("Choose a photo smaller than 10 MB.");
+        return;
+      }
+      setSelectedPhoto(asset);
+      clearErrors(errorKey);
+    } catch {
+      setPickerError("Could not open your photos. Please try again.");
+    } finally {
+      setPickingPhoto(false);
+    }
+  };
+
+  const goBack = () =>
+    router.canGoBack() ? router.back() : router.replace("/");
   const openDatePicker = (target: DatePickerTarget) => {
     if (datePickerTarget === target) {
       setDatePickerTarget(null);
@@ -796,6 +806,17 @@ export default function AddMissionaryScreen() {
     else if (!parsedDate) nextErrors.mtcDate = errorMessages.mtcDateInvalid;
 
     if (!missionLength) nextErrors.missionLength = errorMessages.missionLength;
+    if (!(photo || (photo === undefined && missionaryToEdit?.photoUrl))) {
+      nextErrors.coverPhoto = errorMessages.coverPhoto;
+    }
+    if (
+      !(
+        profilePhoto ||
+        (profilePhoto === undefined && missionaryToEdit?.profilePhotoUrl)
+      )
+    ) {
+      nextErrors.profilePhoto = errorMessages.profilePhoto;
+    }
     if (missionLength === "Other") {
       const duration = Number(otherDuration);
       if (!Number.isInteger(duration) || duration <= 0)
@@ -826,6 +847,8 @@ export default function AddMissionaryScreen() {
 
     setSaving(true);
     try {
+      const savedOfficeIsUnchanged =
+        savedDetails?.office === (office.trim() || null);
       const form = {
         title: title as "Elder" | "Sister",
         firstName,
@@ -843,9 +866,25 @@ export default function AddMissionaryScreen() {
           areaSince: savedDetails?.areaSince ?? null,
           leaders: leaders.trim() || null,
           office: office.trim() || null,
+          officeStreet: savedOfficeIsUnchanged
+            ? (savedDetails?.officeStreet ?? null)
+            : null,
+          officeCity: savedOfficeIsUnchanged
+            ? (savedDetails?.officeCity ?? null)
+            : null,
+          officeRegion: savedOfficeIsUnchanged
+            ? (savedDetails?.officeRegion ?? null)
+            : null,
+          officePostalCode: savedOfficeIsUnchanged
+            ? (savedDetails?.officePostalCode ?? null)
+            : null,
+          officeCountry: savedOfficeIsUnchanged
+            ? (savedDetails?.officeCountry ?? null)
+            : null,
           // Not editable in the form; keep anything already saved.
           phone: savedDetails?.phone ?? null,
           email: savedDetails?.email ?? null,
+          missionaryEmail: savedDetails?.missionaryEmail ?? null,
         },
         ...(photo !== undefined
           ? {
@@ -854,6 +893,17 @@ export default function AddMissionaryScreen() {
                     uri: photo.uri,
                     mimeType: photo.mimeType,
                     base64: photo.base64,
+                  }
+                : null,
+            }
+          : {}),
+        ...(profilePhoto !== undefined
+          ? {
+              profilePhoto: profilePhoto
+                ? {
+                    uri: profilePhoto.uri,
+                    mimeType: profilePhoto.mimeType,
+                    base64: profilePhoto.base64,
                   }
                 : null,
             }
@@ -873,9 +923,9 @@ export default function AddMissionaryScreen() {
       const code = error instanceof Error ? error.message : "";
       setSaveError(
         code === PHOTO_TOO_LARGE
-          ? "That photo is too large to save. Try a smaller photo, or remove it and save without one."
+          ? "That photo is too large to save. Choose a smaller photo and try again."
           : code === PHOTO_UPLOAD_FAILED
-            ? "The photo couldn't be saved, so nothing was saved. Try again, or remove the photo and save without it."
+            ? "A photo couldn't be saved, so nothing was saved. Try again with the selected photos."
             : code === DATABASE_TIMEOUT
               ? "Couldn't reach the database. Check your connection and try again."
               : errorMessages.save,
@@ -981,65 +1031,83 @@ export default function AddMissionaryScreen() {
             {(editId || formExpanded) && (
               <View style={editId ? styles.card : styles.formBody}>
                 <View style={styles.photoField}>
-                  <Text style={styles.label}>Missionary photo (optional)</Text>
-                  {photoPreviewUri ||
-                  (photo === undefined && linkedEntry?.demoPhoto) ? (
-                    <Image
-                      accessibilityLabel="Missionary photo preview"
-                      source={
-                        photoPreviewUri
-                          ? { uri: photoPreviewUri }
-                          : linkedEntry?.demoPhoto
-                      }
-                      contentFit="cover"
-                      style={styles.photoPreview}
-                    />
-                  ) : (
-                    <View style={styles.photoPlaceholder}>
-                      <Text style={styles.photoPlaceholderText}>
-                        No photo yet
-                      </Text>
-                    </View>
-                  )}
-                  <View style={styles.photoActions}>
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={pickingPhoto || saving}
-                      onPress={() => void pickPhoto()}
-                      style={({ pressed }) => [
-                        styles.photoButton,
-                        styles.photoButtonFlex,
-                        pressed && styles.pressed,
-                        (pickingPhoto || saving) && styles.disabled,
-                      ]}
-                    >
-                      <Text style={styles.photoButtonText}>
-                        {pickingPhoto
-                          ? "Opening photos..."
-                          : photoPreviewUri
-                            ? "Change photo"
-                            : "Choose a photo"}
-                      </Text>
-                    </Pressable>
-                    {!!photoPreviewUri && (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Remove missionary photo"
-                        disabled={saving}
-                        onPress={() => setPhoto(null)}
-                        style={({ pressed }) => [
-                          styles.photoButton,
-                          styles.removePhotoButton,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Text style={styles.removePhotoText}>Remove</Text>
-                      </Pressable>
-                    )}
-                  </View>
-                  {!!photoError && (
+                  <Text style={styles.label}>Missionary Profile Picture</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      profilePhoto || missionaryToEdit?.profilePhotoUrl
+                        ? "Change missionary profile picture"
+                        : "Upload missionary profile picture"
+                    }
+                    disabled={pickingPhoto || saving}
+                    onPress={() => void pickPhoto("profile")}
+                    style={({ pressed }) => [
+                      styles.photoButton,
+                      pressed && styles.pressed,
+                      (pickingPhoto || saving) && styles.disabled,
+                    ]}
+                  >
+                    <Text style={styles.photoButtonText}>
+                      {pickingPhoto
+                        ? "Opening photos..."
+                        : profilePhoto || missionaryToEdit?.profilePhotoUrl
+                          ? "Change photo"
+                          : "Upload photo"}
+                    </Text>
+                  </Pressable>
+                  {!!(
+                    profilePhoto ||
+                    (profilePhoto === undefined &&
+                      missionaryToEdit?.profilePhotoUrl)
+                  ) && <Text style={styles.hint}>Profile picture added</Text>}
+                  {!!errors.profilePhoto && (
                     <Text accessibilityRole="alert" style={styles.error}>
-                      {photoError}
+                      {errors.profilePhoto}
+                    </Text>
+                  )}
+                  {!!profilePhotoError && (
+                    <Text accessibilityRole="alert" style={styles.error}>
+                      {profilePhotoError}
+                    </Text>
+                  )}
+                </View>
+                <View style={styles.photoField}>
+                  <Text style={styles.label}>Missionary Cover Photo</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      photo || missionaryToEdit?.photoUrl
+                        ? "Change missionary cover photo"
+                        : "Upload missionary cover photo"
+                    }
+                    disabled={pickingPhoto || saving}
+                    onPress={() => void pickPhoto("cover")}
+                    style={({ pressed }) => [
+                      styles.photoButton,
+                      pressed && styles.pressed,
+                      (pickingPhoto || saving) && styles.disabled,
+                    ]}
+                  >
+                    <Text style={styles.photoButtonText}>
+                      {pickingPhoto
+                        ? "Opening photos..."
+                        : photo || missionaryToEdit?.photoUrl
+                          ? "Change photo"
+                          : "Upload photo"}
+                    </Text>
+                  </Pressable>
+                  {!!(
+                    photo ||
+                    (photo === undefined && missionaryToEdit?.photoUrl)
+                  ) && <Text style={styles.hint}>Cover photo added</Text>}
+                  {!!errors.coverPhoto && (
+                    <Text accessibilityRole="alert" style={styles.error}>
+                      {errors.coverPhoto}
+                    </Text>
+                  )}
+                  {!!coverPhotoError && (
+                    <Text accessibilityRole="alert" style={styles.error}>
+                      {coverPhotoError}
                     </Text>
                   )}
                   <Text style={styles.hint}>
@@ -1405,28 +1473,6 @@ const styles = StyleSheet.create({
   },
   formBody: { gap: spacing.lg, padding: spacing.lg },
   photoField: { gap: spacing.sm },
-  photoPreview: {
-    width: "100%",
-    aspectRatio: 3 / 2,
-    borderRadius: 12,
-    backgroundColor: "#F4F6F8",
-  },
-  photoActions: { flexDirection: "row", gap: spacing.sm },
-  photoButtonFlex: { flex: 1 },
-  removePhotoButton: { borderColor: "#A12626" },
-  removePhotoText: { color: "#A12626", fontSize: 14, fontWeight: "700" },
-  photoPlaceholder: {
-    width: "100%",
-    aspectRatio: 3 / 2,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: "#AEB9C4",
-    borderRadius: 12,
-    backgroundColor: "#F4F6F8",
-  },
-  photoPlaceholderText: { color: colors.textSecondary, fontSize: 12 },
   photoButton: {
     minHeight: 46,
     alignItems: "center",

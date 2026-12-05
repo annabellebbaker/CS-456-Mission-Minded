@@ -3,7 +3,9 @@ import { Image } from 'expo-image';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import templeIcon from '@/assets/images/dark-blue-temple-icon.png';
 import { AppText as Text } from '@/components/app-text';
+import { useMissionTemples } from '@/data/temples';
 import type { MissionBoundary } from '@/data/repository';
 import { colors, spacing } from '@/theme/colors';
 
@@ -23,7 +25,7 @@ function project(lon: number, lat: number) {
   };
 }
 
-function layoutMap(boundary: MissionBoundary, width: number, height: number) {
+function layoutMap(boundary: MissionBoundary, width: number, height: number, temples: { id: string; name: string; longitude: number; latitude: number }[]) {
   const [west, south, east, north] = boundary.bbox;
   const topLeft = project(west, north);
   const bottomRight = project(east, south);
@@ -70,16 +72,28 @@ function layoutMap(boundary: MissionBoundary, width: number, height: number) {
     )
     .join('');
 
-  return { tiles, tileSize, path };
+  const templeMarkers = temples.map((temple) => {
+    const longitude = west < -180 && temple.longitude > 0 ? temple.longitude - 360 : temple.longitude;
+    const point = project(longitude, temple.latitude);
+    return {
+      id: temple.id,
+      name: temple.name,
+      left: point.x * scale - originX,
+      top: point.y * scale - originY,
+    };
+  });
+
+  return { tiles, tileSize, path, templeMarkers };
 }
 
 /** Shows a mission's outline on a basemap, fitted to whatever width it is given. */
 export function MissionMap({ boundary, height }: { boundary: MissionBoundary; height?: number }) {
   const [width, setWidth] = useState(0);
   const mapHeight = height ?? width;
+  const temples = useMissionTemples(boundary);
   const map = useMemo(
-    () => width > 0 && mapHeight > 0 ? layoutMap(boundary, width, mapHeight) : null,
-    [boundary, width, mapHeight],
+    () => width > 0 && mapHeight > 0 ? layoutMap(boundary, width, mapHeight, temples) : null,
+    [boundary, mapHeight, temples, width],
   );
 
   const handleLayout = (event: LayoutChangeEvent) => setWidth(Math.round(event.nativeEvent.layout.width));
@@ -88,7 +102,7 @@ export function MissionMap({ boundary, height }: { boundary: MissionBoundary; he
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`Map of the ${boundary.name}, covering ${boundary.areas.join(', ')}`}
+      accessibilityLabel={`Map of the ${boundary.name}, covering ${boundary.areas.join(', ')}${temples.length ? `, with ${temples.length} temple ${temples.length === 1 ? 'marker' : 'markers'}` : ''}`}
       onLayout={handleLayout}
       style={[styles.frame, height === undefined ? styles.squareFrame : { height }]}>
       {map && (
@@ -112,6 +126,16 @@ export function MissionMap({ boundary, height }: { boundary: MissionBoundary; he
               strokeLinejoin="round"
             />
           </Svg>
+          {map.templeMarkers.map((temple) => (
+            <Image
+              key={temple.id}
+              accessible
+              accessibilityLabel={temple.name}
+              source={templeIcon}
+              contentFit="contain"
+              style={[styles.templeMarker, { left: temple.left - 15, top: temple.top - 15 }]}
+            />
+          ))}
         </>
       )}
       <View style={styles.label}>
@@ -133,6 +157,7 @@ const styles = StyleSheet.create({
   },
   squareFrame: { aspectRatio: 1 },
   tile: { position: 'absolute' },
+  templeMarker: { position: 'absolute', width: 30, height: 30 },
   label: {
     position: 'absolute',
     left: spacing.md,

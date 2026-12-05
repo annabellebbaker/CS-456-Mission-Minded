@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -7,6 +8,7 @@ import { MissionDetails } from '../../components/mission-details';
 import { MissionaryPicker } from '@/components/missionary-picker';
 import { formatMissionaryCode } from '@/data/missionary-code';
 import { useMissionaries } from '@/data/missionaries';
+import { usePhotoUri } from '@/data/photo-store';
 import { colors, spacing } from '@/theme/colors';
 
 export default function MissionaryTabScreen() {
@@ -15,6 +17,7 @@ export default function MissionaryTabScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const profilePhotoUri = usePhotoUri(missionary?.profilePhotoUrl);
 
   if (!missionary) {
     return (
@@ -48,6 +51,21 @@ export default function MissionaryTabScreen() {
       <View style={styles.content}>
         <Text style={styles.pageTitle}>Missionary</Text>
         <MissionaryPicker />
+
+        <View style={styles.missionaryIdentity}>
+          <View style={styles.profilePhotoFrame}>
+            {profilePhotoUri ? (
+              <Image source={{ uri: profilePhotoUri }} contentFit="cover" style={styles.profilePhoto} />
+            ) : (
+              <Text accessibilityElementsHidden style={styles.profileInitials}>
+                {`${missionary.firstName.charAt(0)}${missionary.lastName.charAt(0)}`.toUpperCase()}
+              </Text>
+            )}
+          </View>
+          <Text accessibilityRole="header" style={styles.missionaryName}>
+            {missionary.title} {missionary.firstName} {missionary.lastName}
+          </Text>
+        </View>
 
         <View style={styles.codeCard}>
           <View style={styles.codeCopy}>
@@ -151,6 +169,21 @@ const styles = StyleSheet.create({
   codeHint: { color: colors.textSecondary, fontSize: 12, lineHeight: 17 },
   codeValue: { color: colors.navy, fontSize: 22, fontWeight: '700', letterSpacing: 1.5, fontVariant: ['tabular-nums'] },
   codePending: { color: colors.textSecondary, fontSize: 13 },
+  missionaryIdentity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.xs },
+  profilePhotoFrame: {
+    width: 88,
+    height: 88,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: colors.navy,
+    borderRadius: 44,
+    backgroundColor: '#EEF4FA',
+  },
+  profilePhoto: { width: '100%', height: '100%' },
+  profileInitials: { color: colors.navy, fontSize: 20, fontWeight: '700' },
+  missionaryName: { flex: 1, color: colors.navy, fontSize: 22, lineHeight: 28, fontWeight: '700' },
   eyebrow: { marginTop: spacing.xs, color: colors.textSecondary, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 },
   journeyButton: {
     minHeight: 52,

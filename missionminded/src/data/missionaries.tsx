@@ -210,6 +210,8 @@ function normalizeMissionary(id: string, value: unknown): MissionaryDetails {
     ...(/^\d{8}$/.test(asString(raw.code)) ? { code: asString(raw.code), isCodeOwner: raw.isCodeOwner !== false } : {}),
     ...(asString(raw.photoUrl) ? { photoUrl: asString(raw.photoUrl) } : {}),
     ...(asString(raw.photoPath) ? { photoPath: asString(raw.photoPath) } : {}),
+    ...(asString(raw.profilePhotoUrl) ? { profilePhotoUrl: asString(raw.profilePhotoUrl) } : {}),
+    ...(asString(raw.profilePhotoPath) ? { profilePhotoPath: asString(raw.profilePhotoPath) } : {}),
     missionName: asString(raw.missionName, 'Mission not yet known'),
     missionLength,
     missionId: asString(raw.missionId),
@@ -232,8 +234,14 @@ function normalizeMissionary(id: string, value: unknown): MissionaryDetails {
       areaSince: typeof details.areaSince === 'string' ? details.areaSince : null,
       leaders: typeof details.leaders === 'string' ? details.leaders : null,
       office: typeof details.office === 'string' ? details.office : null,
+      officeStreet: typeof details.officeStreet === 'string' ? details.officeStreet : null,
+      officeCity: typeof details.officeCity === 'string' ? details.officeCity : null,
+      officeRegion: typeof details.officeRegion === 'string' ? details.officeRegion : null,
+      officePostalCode: typeof details.officePostalCode === 'string' ? details.officePostalCode : null,
+      officeCountry: typeof details.officeCountry === 'string' ? details.officeCountry : null,
       phone: typeof details.phone === 'string' ? details.phone : null,
       email: typeof details.email === 'string' ? details.email : null,
+      missionaryEmail: typeof details.missionaryEmail === 'string' ? details.missionaryEmail : null,
     },
   };
 }
@@ -327,17 +335,27 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
     }
     if (isPreview) {
       if (form.photo) missionary = { ...missionary, photoUrl: form.photo.uri };
+      if (form.profilePhoto) missionary = { ...missionary, profilePhotoUrl: form.profilePhoto.uri };
       setData((current) => ({ ...current, missionaries: [...current.missionaries, missionary] }));
       return missionary;
     }
-    const saved = form.photo ? await savePhoto(user.id, form.photo) : null;
-    if (saved) missionary = { ...missionary, photoUrl: saved.url, photoPath: saved.path };
-    const reference = doc(getFirebaseFirestore(), 'users', user.id, 'missionaries', missionary.id);
+    const savedPaths: string[] = [];
     try {
+      if (form.photo) {
+        const saved = await savePhoto(user.id, form.photo);
+        savedPaths.push(saved.path);
+        missionary = { ...missionary, photoUrl: saved.url, photoPath: saved.path };
+      }
+      if (form.profilePhoto) {
+        const saved = await savePhoto(user.id, form.profilePhoto);
+        savedPaths.push(saved.path);
+        missionary = { ...missionary, profilePhotoUrl: saved.url, profilePhotoPath: saved.path };
+      }
+      const reference = doc(getFirebaseFirestore(), 'users', user.id, 'missionaries', missionary.id);
       await saveWithTimeout(setDoc(reference, omitUndefined(missionary) as Record<string, unknown>));
     } catch (error) {
       console.warn('Saving the missionary to Firestore failed.', error);
-      await deletePhoto(saved?.path);
+      await Promise.all(savedPaths.map((path) => deletePhoto(path)));
       throw error;
     }
     setData((current) => current.userId === user.id
@@ -440,19 +458,37 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
     const area = updated.missionDetails.area?.trim();
     if (updated.phase === 'serving') updated.status = area ? `Serving in ${area}` : 'Serving';
     const isPreview = user.id === PREVIEW_USER_ID;
-    let newPhotoPath: string | undefined;
-    if (form.photo === null) {
-      delete updated.photoUrl;
-      delete updated.photoPath;
-    } else if (form.photo) {
-      if (isPreview) {
-        updated.photoUrl = form.photo.uri;
-      } else {
-        const saved = await savePhoto(user.id, form.photo);
-        updated.photoUrl = saved.url;
-        updated.photoPath = saved.path;
-        newPhotoPath = saved.path;
+    const newPhotoPaths: string[] = [];
+    try {
+      if (form.photo === null) {
+        delete updated.photoUrl;
+        delete updated.photoPath;
+      } else if (form.photo) {
+        if (isPreview) {
+          updated.photoUrl = form.photo.uri;
+        } else {
+          const saved = await savePhoto(user.id, form.photo);
+          updated.photoUrl = saved.url;
+          updated.photoPath = saved.path;
+          newPhotoPaths.push(saved.path);
+        }
       }
+      if (form.profilePhoto === null) {
+        delete updated.profilePhotoUrl;
+        delete updated.profilePhotoPath;
+      } else if (form.profilePhoto) {
+        if (isPreview) {
+          updated.profilePhotoUrl = form.profilePhoto.uri;
+        } else {
+          const saved = await savePhoto(user.id, form.profilePhoto);
+          updated.profilePhotoUrl = saved.url;
+          updated.profilePhotoPath = saved.path;
+          newPhotoPaths.push(saved.path);
+        }
+      }
+    } catch (error) {
+      await Promise.all(newPhotoPaths.map((path) => deletePhoto(path)));
+      throw error;
     }
     if (!isPreview) {
       try {
@@ -461,6 +497,7 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
           {
             ...omitUndefined(updated) as Record<string, unknown>,
             ...(form.photo === null ? { photoUrl: deleteField(), photoPath: deleteField() } : {}),
+            ...(form.profilePhoto === null ? { profilePhotoUrl: deleteField(), profilePhotoPath: deleteField() } : {}),
             journal: deleteField(),
             mainSupporter: deleteField(),
             isMainFollower: deleteField(),
@@ -469,12 +506,15 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
         ));
       } catch (error) {
         console.warn('Saving the missionary to Firestore failed.', error);
-        await deletePhoto(newPhotoPath);
+        await Promise.all(newPhotoPaths.map((path) => deletePhoto(path)));
         throw error;
       }
       // Clean up the replaced or removed photo only after the save succeeded.
       if (form.photo !== undefined && existing.photoPath !== updated.photoPath) {
         await deletePhoto(existing.photoPath);
+      }
+      if (form.profilePhoto !== undefined && existing.profilePhotoPath !== updated.profilePhotoPath) {
+        await deletePhoto(existing.profilePhotoPath);
       }
     }
     void syncDirectoryEntry(user.id, updated, isPreview);
@@ -516,6 +556,7 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
     if (user.id !== PREVIEW_USER_ID) {
       await deleteDoc(doc(getFirebaseFirestore(), 'users', user.id, 'missionaries', missionaryId));
       await deletePhoto(existing?.photoPath);
+      await deletePhoto(existing?.profilePhotoPath);
     }
     await deleteDirectoryEntry(existing, user.id === PREVIEW_USER_ID);
     setData((current) => current.userId === user.id

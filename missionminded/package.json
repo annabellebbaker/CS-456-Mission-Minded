@@ -50,6 +50,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "boundaries": "node ./scripts/fetch-mission-boundaries.mjs",
+    "temples:sync": "node ./scripts/sync-temples.mjs",
     "dev:tunnel": "expo start --go --tunnel"
   },
   "private": true

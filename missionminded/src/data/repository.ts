@@ -69,6 +69,10 @@ export type MissionaryDetails = {
   photoUrl?: string;
   /** Storage path of `photoUrl`, so the old file can be deleted when the photo changes. */
   photoPath?: string;
+  /** Portrait photo shown where the missionary is identified by name. */
+  profilePhotoUrl?: string;
+  /** Storage path for the profile photo. */
+  profilePhotoPath?: string;
   missionName: string;
   missionLength: string;
   /** Mission catalog ID. Used to look up the boundary map (bundled or loaded on demand). */
@@ -92,8 +96,14 @@ export type MissionaryDetails = {
     areaSince?: string | null;
     leaders: string | null;
     office: string | null;
+    officeStreet?: string | null;
+    officeCity?: string | null;
+    officeRegion?: string | null;
+    officePostalCode?: string | null;
+    officeCountry?: string | null;
     phone: string | null;
     email: string | null;
+    missionaryEmail?: string | null;
   };
 };
 
@@ -310,6 +320,8 @@ export type MissionaryForm = {
   missionDetails?: MissionaryDetails['missionDetails'];
   /** A newly picked photo to upload. Leave undefined to keep the current photo; null removes it. */
   photo?: { uri: string; mimeType?: string | null } | null;
+  /** The missionary's portrait photo. */
+  profilePhoto?: { uri: string; mimeType?: string | null } | null;
   /** Set when the supporter found an existing missionary by code or name. Reuses that code. */
   linkedCode?: string;
 };

@@ -1,16 +1,16 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 
 import { AppText as Text, AppTextInput as TextInput } from '@/components/app-text';
 import { MissionMap } from '@/components/mission-map';
 import { useMissionaries } from '@/data/missionaries';
 import { useMissionBoundary } from '@/data/mission-boundary-loader';
+import { useNearestMissionTemple } from '@/data/nearest-temple';
 import type { MissionaryDetails } from '@/data/repository';
 import { colors, spacing } from '@/theme/colors';
 
-type DetailKey = 'companion' | 'area' | 'leaders' | 'office';
-
-const unavailableDetail = "Some details aren't released yet.";
+type DetailKey = 'companion' | 'area' | 'leaders' | 'office' | 'missionaryEmail';
 
 function dateValue(value: string) {
   const slashDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim());
@@ -74,11 +74,11 @@ function CalendarPicker({ value, onSelect }: { value: string; onSelect: (date: s
   );
 }
 
-function DetailValue({ label, value }: { label: string; value: string | null }) {
+function DetailValue({ label, value, emptyText }: { label: string; value: string | null; emptyText?: string }) {
   return (
     <View style={styles.detailValue}>
       <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={value ? styles.detailText : styles.unavailableText}>{value || unavailableDetail}</Text>
+      <Text style={value ? styles.detailText : styles.unavailableText}>{value || emptyText || ''}</Text>
     </View>
   );
 }
@@ -96,11 +96,15 @@ export function MissionDetails({ missionary, onPressMap }: { missionary: Mission
   const { updateMissionDetails } = useMissionaries();
   const details = missionary.missionDetails;
   const boundaryState = useMissionBoundary(missionary.missionId, missionary.missionName);
+  const templeState = useNearestMissionTemple(missionary.missionId, missionary.missionName, boundaryState);
   const [editor, setEditor] = useState<DetailKey | null>(null);
   const [name, setName] = useState('');
   const [since, setSince] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  const [officeStreet, setOfficeStreet] = useState('');
+  const [officeCity, setOfficeCity] = useState('');
+  const [officeRegion, setOfficeRegion] = useState('');
+  const [officePostalCode, setOfficePostalCode] = useState('');
+  const [officeCountry, setOfficeCountry] = useState('');
   const [showCalendar, setShowCalendar] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -118,11 +122,15 @@ export function MissionDetails({ missionary, onPressMap }: { missionary: Mission
     } else if (key === 'leaders') {
       setName(details.leaders ?? '');
       setSince('');
-    } else {
-      setName(details.office ?? '');
+    } else if (key === 'missionaryEmail') {
+      setName(details.missionaryEmail ?? '');
       setSince('');
-      setPhone(details.phone ?? '');
-      setEmail(details.email ?? '');
+    } else {
+      setOfficeStreet(details.officeStreet ?? details.office ?? '');
+      setOfficeCity(details.officeCity ?? '');
+      setOfficeRegion(details.officeRegion ?? '');
+      setOfficePostalCode(details.officePostalCode ?? '');
+      setOfficeCountry(details.officeCountry ?? '');
     }
   };
 
@@ -138,8 +146,22 @@ export function MissionDetails({ missionary, onPressMap }: { missionary: Mission
         await updateMissionDetails(missionary.id, { area: value, areaSince: since || null });
       } else if (editor === 'leaders') {
         await updateMissionDetails(missionary.id, { leaders: value });
+      } else if (editor === 'missionaryEmail') {
+        await updateMissionDetails(missionary.id, { missionaryEmail: value });
       } else {
-        await updateMissionDetails(missionary.id, { office: value, phone: phone.trim() || null, email: email.trim() || null });
+        const addressParts = [
+          officeStreet.trim(),
+          [officeCity.trim(), officeRegion.trim(), officePostalCode.trim()].filter(Boolean).join(', '),
+          officeCountry.trim(),
+        ].filter(Boolean);
+        await updateMissionDetails(missionary.id, {
+          office: addressParts.join('\n') || null,
+          officeStreet: officeStreet.trim() || null,
+          officeCity: officeCity.trim() || null,
+          officeRegion: officeRegion.trim() || null,
+          officePostalCode: officePostalCode.trim() || null,
+          officeCountry: officeCountry.trim() || null,
+        });
       }
       setEditor(null);
     } catch {
@@ -149,7 +171,15 @@ export function MissionDetails({ missionary, onPressMap }: { missionary: Mission
     }
   };
 
-  const editorTitle = editor === 'companion' ? 'Companion' : editor === 'area' ? 'Area' : editor === 'leaders' ? 'Mission leaders' : 'Mission office';
+  const editorTitle = editor === 'companion' ? 'Companion' : editor === 'area' ? 'Area' : editor === 'leaders' ? 'Mission leaders' : editor === 'missionaryEmail' ? 'Missionary email' : 'Mission office';
+
+  const openMissionaryEmail = () => {
+    const email = details.missionaryEmail?.trim();
+    if (!email) return;
+    void Linking.openURL(`mailto:${encodeURIComponent(email)}`).catch(() => {
+      Alert.alert('Unable to open email', 'No email app is available on this device.');
+    });
+  };
 
   return (
     <View style={styles.detailsContent}>
@@ -169,17 +199,41 @@ export function MissionDetails({ missionary, onPressMap }: { missionary: Mission
           </Text>
         </View>
       )}
+      <View style={styles.detailPanel}>
+        <View style={styles.detailHeader}>
+          <View style={styles.detailHeaderValue}>
+            <Text style={styles.detailLabel}>MISSIONARY EMAIL</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={details.missionaryEmail ? `Email ${details.missionaryEmail}` : 'Missionary email not set'}
+              accessibilityState={{ disabled: !details.missionaryEmail }}
+              disabled={!details.missionaryEmail}
+              onPress={openMissionaryEmail}
+              style={({ pressed }) => [styles.emailRow, pressed && !!details.missionaryEmail && styles.emailPressed]}>
+              <SymbolView
+                name={{ ios: 'envelope.fill', android: 'mail', web: 'mail' }}
+                tintColor={colors.navy}
+                size={18}
+              />
+              <Text style={details.missionaryEmail ? styles.emailText : styles.unavailableText}>
+                {details.missionaryEmail || 'Manually add missionary email here'}
+              </Text>
+            </Pressable>
+          </View>
+          <AddDetailButton label="missionary email" onPress={() => openEditor('missionaryEmail')} />
+        </View>
+      </View>
       <View style={styles.detailGrid}>
         <View style={styles.detailTile}>
           <View style={styles.detailHeader}>
-            <View style={styles.detailHeaderValue}><DetailValue label="COMPANION" value={details.companion} /></View>
+            <View style={styles.detailHeaderValue}><DetailValue label="COMPANION" value={details.companion} emptyText="Manually add companion here" /></View>
             <AddDetailButton label="companion" onPress={() => openEditor('companion')} />
           </View>
           {!!details.companionSince && <Text style={styles.sinceText}>Since {details.companionSince}</Text>}
         </View>
         <View style={styles.detailTile}>
           <View style={styles.detailHeader}>
-            <View style={styles.detailHeaderValue}><DetailValue label="AREA" value={details.area} /></View>
+            <View style={styles.detailHeaderValue}><DetailValue label="AREA" value={details.area} emptyText="Manually add area here" /></View>
             <AddDetailButton label="area" onPress={() => openEditor('area')} />
           </View>
           {!!details.areaSince && <Text style={styles.sinceText}>Since {details.areaSince}</Text>}
@@ -187,41 +241,36 @@ export function MissionDetails({ missionary, onPressMap }: { missionary: Mission
       </View>
       <View style={styles.detailPanel}>
         <View style={styles.detailHeader}>
-          <View style={styles.detailHeaderValue}><DetailValue label="MISSION LEADERS" value={details.leaders} /></View>
+          <View style={styles.detailHeaderValue}><DetailValue label="MISSION LEADERS" value={details.leaders} emptyText="Manually add mission leaders here" /></View>
           <AddDetailButton label="mission leaders" onPress={() => openEditor('leaders')} />
         </View>
       </View>
       <View style={styles.detailPanel}>
         <View style={styles.detailHeader}>
-          <View style={styles.detailHeaderValue}><DetailValue label="MISSION OFFICE" value={details.office} /></View>
+          <View style={styles.detailHeaderValue}><DetailValue label="MISSION OFFICE" value={details.office} emptyText="Manually add mission office here" /></View>
           <AddDetailButton label="mission office" onPress={() => openEditor('office')} />
         </View>
-        <View style={styles.officeActions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !details.phone }}
-            disabled={!details.phone}
-            style={[styles.officeButton, !details.phone && styles.officeButtonDisabled]}>
-            <Text style={styles.officeButtonText}>Call</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !details.email }}
-            disabled={!details.email}
-            style={[styles.officeButton, !details.email && styles.officeButtonDisabled]}>
-            <Text style={styles.officeButtonText}>Email</Text>
-          </Pressable>
-        </View>
       </View>
-      <Text style={styles.unavailableNote}>{unavailableDetail} These fields can fill in as the missionary shares them.</Text>
-
+      <View style={styles.detailPanel}>
+        <DetailValue
+          label="TEMPLE IN MISSION"
+          value={templeState.status === 'ready'
+            ? templeState.temple.name
+            : templeState.status === 'loading'
+              ? 'Finding the closest temple…'
+              : templeState.status === 'no-temple'
+                ? 'No temple currently in mission boundaries'
+                : 'Temple information unavailable'}
+        />
+      </View>
       <Modal visible={editor !== null} transparent animationType="fade" onRequestClose={() => setEditor(null)}>
         <View style={styles.modalBackdrop}>
           <Pressable accessibilityLabel="Close details popup" onPress={() => setEditor(null)} style={styles.modalScrim} />
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Add {editorTitle}</Text>
-            {(editor === 'companion' || editor === 'area') ? (
-              <>
+            <ScrollView style={styles.modalFields} contentContainerStyle={styles.modalFieldsContent} keyboardShouldPersistTaps="handled">
+              {(editor === 'companion' || editor === 'area') ? (
+                <>
                 <Text style={styles.inputLabel}>Name</Text>
                 <TextInput
                   accessibilityLabel="Name"
@@ -243,30 +292,50 @@ export function MissionDetails({ missionary, onPressMap }: { missionary: Mission
                   <View style={styles.calendarIcon}><View style={styles.calendarIconHeader} /></View>
                 </Pressable>
                 {showCalendar && <CalendarPicker value={since} onSelect={(value) => { setSince(value); setShowCalendar(false); }} />}
-              </>
-            ) : (
-              <>
-                <Text style={styles.inputLabel}>{editor === 'leaders' ? 'Mission leaders' : 'Office address'}</Text>
-                <TextInput
-                  accessibilityLabel={editor === 'leaders' ? 'Mission leaders' : 'Office address'}
-                  autoCapitalize="words"
-                  value={name}
-                  onChangeText={setName}
-                  placeholder={editor === 'leaders' ? 'President and Sister Smith' : 'Street, city'}
-                  placeholderTextColor="#6F7C88"
-                  multiline={editor === 'office'}
-                  style={[styles.textInput, editor === 'office' && styles.multilineInput]}
-                />
-                {editor === 'office' && (
-                  <>
-                    <Text style={styles.inputLabel}>Phone</Text>
-                    <TextInput accessibilityLabel="Mission office phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="Phone number" placeholderTextColor="#6F7C88" style={styles.textInput} />
-                    <Text style={styles.inputLabel}>Email</Text>
-                    <TextInput accessibilityLabel="Mission office email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" placeholder="Email address" placeholderTextColor="#6F7C88" style={styles.textInput} />
-                  </>
-                )}
-              </>
-            )}
+                </>
+              ) : editor === 'missionaryEmail' ? (
+                <>
+                  <Text style={styles.inputLabel}>Missionary email</Text>
+                  <TextInput
+                    accessibilityLabel="Missionary email"
+                    autoCapitalize="none"
+                    autoComplete="email"
+                    keyboardType="email-address"
+                    value={name}
+                    onChangeText={setName}
+                    placeholder="name@example.com"
+                    placeholderTextColor="#6F7C88"
+                    style={styles.textInput}
+                  />
+                </>
+              ) : editor === 'office' ? (
+                <>
+                <Text style={styles.inputLabel}>Street address</Text>
+                <TextInput accessibilityLabel="Street address" autoCapitalize="words" value={officeStreet} onChangeText={setOfficeStreet} placeholder="Street address" placeholderTextColor="#6F7C88" style={styles.textInput} />
+                <Text style={styles.inputLabel}>City</Text>
+                <TextInput accessibilityLabel="City" autoCapitalize="words" value={officeCity} onChangeText={setOfficeCity} placeholder="City" placeholderTextColor="#6F7C88" style={styles.textInput} />
+                <Text style={styles.inputLabel}>State/region</Text>
+                <TextInput accessibilityLabel="State or region" autoCapitalize="words" value={officeRegion} onChangeText={setOfficeRegion} placeholder="State or region" placeholderTextColor="#6F7C88" style={styles.textInput} />
+                <Text style={styles.inputLabel}>ZIP/postal code</Text>
+                <TextInput accessibilityLabel="ZIP or postal code" value={officePostalCode} onChangeText={setOfficePostalCode} placeholder="ZIP or postal code" placeholderTextColor="#6F7C88" style={styles.textInput} />
+                <Text style={styles.inputLabel}>Country</Text>
+                <TextInput accessibilityLabel="Country" autoCapitalize="words" value={officeCountry} onChangeText={setOfficeCountry} placeholder="Country" placeholderTextColor="#6F7C88" style={styles.textInput} />
+                </>
+              ) : (
+                <>
+                  <Text style={styles.inputLabel}>Mission leaders</Text>
+                  <TextInput
+                    accessibilityLabel="Mission leaders"
+                    autoCapitalize="words"
+                    value={name}
+                    onChangeText={setName}
+                    placeholder="President and Sister Smith"
+                    placeholderTextColor="#6F7C88"
+                    style={styles.textInput}
+                  />
+                </>
+              )}
+            </ScrollView>
             {!!saveError && <Text accessibilityRole="alert" style={styles.saveError}>{saveError}</Text>}
             <View style={styles.modalActions}>
               <Pressable accessibilityRole="button" disabled={saving} onPress={() => setEditor(null)} style={styles.cancelButton}>
@@ -302,6 +371,9 @@ const styles = StyleSheet.create({
   detailTile: { flex: 1, minWidth: 0, padding: spacing.md, borderWidth: 1, borderColor: '#D6DEE6', borderRadius: 12, backgroundColor: colors.white },
   detailPanel: { gap: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: '#D6DEE6', borderRadius: 12, backgroundColor: colors.white },
   detailHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
+  emailRow: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.xs },
+  emailPressed: { opacity: 0.72 },
+  emailText: { flexShrink: 1, color: colors.navy, fontSize: 15, textDecorationLine: 'underline' },
   detailHeaderValue: { flex: 1, minWidth: 0 },
   detailValue: { gap: spacing.xs },
   detailLabel: { color: colors.textSecondary, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 },
@@ -310,18 +382,14 @@ const styles = StyleSheet.create({
   sinceText: { marginTop: spacing.xs, color: colors.textSecondary, fontSize: 12 },
   addButton: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', marginTop: -4, marginRight: -4, borderRadius: 14, backgroundColor: '#EAF2F8' },
   addButtonText: { color: colors.navy, fontSize: 21, lineHeight: 25, fontWeight: '500' },
-  officeActions: { flexDirection: 'row', gap: spacing.sm },
-  officeButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.navy, borderRadius: 8 },
-  officeButtonDisabled: { borderColor: '#B9C4CE', backgroundColor: '#F6F8FA' },
-  officeButtonText: { color: colors.navy, fontSize: 14, fontWeight: '600' },
-  unavailableNote: { color: colors.textSecondary, fontSize: 13, lineHeight: 19, paddingHorizontal: spacing.xs },
   modalBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
   modalScrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(7, 24, 41, 0.48)' },
   modalCard: { width: '100%', maxWidth: 420, maxHeight: '90%', gap: spacing.sm, padding: spacing.lg, borderRadius: 16, backgroundColor: colors.white },
+  modalFields: { flexShrink: 1 },
+  modalFieldsContent: { gap: spacing.sm },
   modalTitle: { marginBottom: spacing.xs, color: colors.navy, fontSize: 20, fontWeight: '700' },
   inputLabel: { color: colors.textSecondary, fontSize: 12, fontWeight: '700' },
   textInput: { minHeight: 46, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: 9, color: colors.text, fontSize: 15, backgroundColor: colors.white },
-  multilineInput: { minHeight: 72, paddingTop: spacing.sm, textAlignVertical: 'top' },
   datePickerButton: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: 9, backgroundColor: colors.white },
   datePickerText: { color: colors.text, fontSize: 15 },
   placeholder: { color: '#6F7C88' },
