@@ -46,7 +46,10 @@ export function loadTemples(): Promise<Temple[]> {
       templeCache = temples;
       return temples;
     })
-    .catch(() => [])
+    .catch((error) => {
+      console.warn('Could not load temple markers from Firestore. Check the temples collection and its read rules.', error);
+      return [];
+    })
     .finally(() => { templeRequest = null; });
   return templeRequest;
 }

@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   },
   squareFrame: { aspectRatio: 1 },
   tile: { position: 'absolute' },
-  templeMarker: { position: 'absolute', width: 30, height: 30 },
+  templeMarker: { position: 'absolute', width: 30, height: 30, zIndex: 2, elevation: 2 },
   label: {
     position: 'absolute',
     left: spacing.md,
