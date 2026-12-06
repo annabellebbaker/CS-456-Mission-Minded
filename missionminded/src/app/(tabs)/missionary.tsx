@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D6DEE6',
     borderRadius: 12,
-    backgroundColor: '#EEF4FA',
+    backgroundColor: colors.white,
   },
   codeCopy: { flex: 1, minWidth: 0, gap: 2 },
   codeLabel: { color: colors.textSecondary, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 },

@@ -41,7 +41,7 @@ function matchesPeriod(value: string, period: UpdatePeriod, now = new Date()) {
 
 function PeriodCarousel({ value, onChange }: { value: UpdatePeriod; onChange: (period: UpdatePeriod) => void }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.periodRow}>
+    <ScrollView style={styles.periodCarousel} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.periodRow}>
       {updatePeriods.map((period) => (
         <Pressable
           key={period.id}
@@ -789,7 +789,8 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxl + 64 },
   content: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: spacing.md },
   pageTitle: { color: colors.navy, fontFamily: 'Bowlby One', fontSize: 30, fontWeight: '400', textTransform: 'uppercase' },
-  periodRow: { gap: spacing.lg, paddingRight: spacing.lg },
+  periodCarousel: { minHeight: 44, flexGrow: 0, borderRadius: 10, backgroundColor: colors.white },
+  periodRow: { minHeight: 44, alignItems: 'center', gap: spacing.lg, paddingHorizontal: spacing.md },
   periodButton: { minHeight: 36, justifyContent: 'center' },
   periodText: { color: colors.textSecondary, fontSize: 14, fontWeight: '500' },
   periodTextSelected: { color: colors.brandBlue, fontWeight: '700' },

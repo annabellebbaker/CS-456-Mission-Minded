@@ -563,7 +563,7 @@ const styles = StyleSheet.create({
   actionPressed: { opacity: 0.75 },
   actionText: {
     color: colors.white,
-    fontFamily: "McLaren_400Regular",
+    fontFamily: "DM Sans",
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 0.3,

@@ -15,6 +15,7 @@ import {
 
 import {
   AppText as Text,
+  AppTextFontProvider,
   AppTextInput as TextInput,
 } from "@/components/app-text";
 import { PREVIEW_USER_ID, useAuth } from "@/data/auth";
@@ -936,6 +937,7 @@ export default function AddMissionaryScreen() {
   };
 
   return (
+    <AppTextFontProvider fontFamily="DM Sans">
     <KeyboardAvoidingView
       style={styles.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -1427,6 +1429,7 @@ export default function AddMissionaryScreen() {
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
+    </AppTextFontProvider>
   );
 }
 
@@ -1455,7 +1458,7 @@ const styles = StyleSheet.create({
   },
   backText: { color: colors.navy, fontSize: 15, fontWeight: "600" },
   heading: { gap: spacing.xs },
-  pageTitle: { color: colors.navy, fontSize: 24, fontWeight: "700" },
+  pageTitle: { color: colors.navy, fontFamily: "Bowlby One", fontSize: 24, fontWeight: "400" },
   mutedText: { color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
   card: {
     gap: spacing.lg,

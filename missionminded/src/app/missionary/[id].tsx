@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from
 
 import {
   AppText as Text,
+  AppTextFontProvider,
   AppTextInput as TextInput,
 } from "@/components/app-text";
 import { useMissionaries } from "@/data/missionaries";
@@ -691,12 +692,14 @@ export default function MissionaryScreen() {
 
   if (!missionary) {
     return (
+      <AppTextFontProvider fontFamily="DM Sans">
       <View style={styles.notFoundScreen}>
         <Text style={styles.pageTitle}>Missionary not found</Text>
         <Link href="/" style={styles.homeLink}>
           Return to Home
         </Link>
       </View>
+      </AppTextFontProvider>
     );
   }
 
@@ -741,6 +744,7 @@ export default function MissionaryScreen() {
   };
 
   return (
+    <AppTextFontProvider fontFamily="DM Sans">
     <View style={styles.page}>
     <ScrollView
       ref={scrollRef}
@@ -846,6 +850,7 @@ export default function MissionaryScreen() {
       </View>
     </Pressable>
     </View>
+    </AppTextFontProvider>
   );
 }
 
