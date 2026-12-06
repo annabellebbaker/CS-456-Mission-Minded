@@ -244,7 +244,6 @@ function InspirationCard({
                 width={18}
                 height={18}
                 viewBox="0 0 100 100"
-                accessibilityElementsHidden
               >
                 <Polygon
                   points="50,5 61,37 95,37 68,57 78,91 50,71 22,91 32,57 5,37 39,37"
