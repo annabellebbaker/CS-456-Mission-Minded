@@ -30,6 +30,14 @@ export type UpdateImage = {
   path?: string;
 };
 
+export type MissionaryUpdateComment = {
+  id: string;
+  author: string;
+  authorId?: string;
+  body: string;
+  createdAt: string;
+};
+
 /** Most photos a single update can hold. */
 export const MAX_UPDATE_PHOTOS = 6;
 
@@ -37,6 +45,8 @@ export const MAX_UPDATE_PHOTOS = 6;
 export type MissionaryUpdate = {
   id: string;
   title: string;
+  /** Optional location label entered by the supporter. */
+  location?: string;
   /** The post caption. */
   body: string;
   /** Photos attached to the post, in the order the supporter picked them. */
@@ -49,6 +59,11 @@ export type MissionaryUpdate = {
   date: string;
   /** Name of the supporter who posted it. */
   author: string;
+  /** Account that created the update, used to restrict editing to its author. */
+  authorId?: string;
+  /** IDs of supporters who liked this update. */
+  likedBy?: string[];
+  comments?: MissionaryUpdateComment[];
 };
 
 export type MissionaryDetails = {

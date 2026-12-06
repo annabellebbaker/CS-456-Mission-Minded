@@ -12,6 +12,7 @@ import {
   getPhaseLabel,
   type MissionaryForm,
   missionPhases,
+  type MissionaryUpdateComment,
   type MissionaryUpdate,
   MAX_UPDATE_PHOTOS,
   type UpdateImage,
@@ -29,8 +30,14 @@ type MissionariesContextValue = {
   addUpdate: (missionaryId: string, update: {
     title: string;
     body: string;
+    location?: string;
+    date?: string;
     photos?: UpdatePhotoInput[];
   }) => Promise<void>;
+  updateUpdate: (missionaryId: string, updateId: string, changes: { title: string; body: string; location?: string; date: string }) => Promise<void>;
+  deleteUpdate: (missionaryId: string, updateId: string) => Promise<void>;
+  toggleUpdateLike: (missionaryId: string, updateId: string) => Promise<void>;
+  addUpdateComment: (missionaryId: string, updateId: string, body: string) => Promise<void>;
   updateMissionary: (missionaryId: string, form: MissionaryForm) => Promise<void>;
   updateMissionDetails: (missionaryId: string, details: Partial<MissionaryDetails['missionDetails']>) => Promise<void>;
   deleteMissionary: (missionaryId: string) => Promise<void>;
@@ -191,13 +198,35 @@ function normalizeMissionary(id: string, value: unknown): MissionaryDetails {
     if (legacyUrl && !images.some((image) => image.url === legacyUrl)) {
       images.unshift({ url: legacyUrl, ...(asString(item.imagePath) ? { path: asString(item.imagePath) } : {}) });
     }
+    const likedBy = Array.isArray(item.likedBy)
+      ? item.likedBy.filter((value): value is string => typeof value === 'string')
+      : [];
+    const comments: MissionaryUpdateComment[] = Array.isArray(item.comments)
+      ? item.comments.flatMap((entry) => {
+        const comment = asRecord(entry);
+        const commentBody = asString(comment.body).trim();
+        const commentId = asString(comment.id);
+        if (!commentBody || !commentId) return [];
+        return [{
+          id: commentId,
+          author: asString(comment.author, 'Supporter'),
+          ...(asString(comment.authorId) ? { authorId: asString(comment.authorId) } : {}),
+          body: commentBody,
+          createdAt: asString(comment.createdAt),
+        }];
+      })
+      : [];
     return body && date ? [{
       id: asString(item.id, `${id}-update-${index}`),
       title: asString(item.title).trim(),
+      ...(asString(item.location).trim() ? { location: asString(item.location).trim() } : {}),
       body,
       date,
       author: asString(item.author, 'Supporter'),
+      ...(asString(item.authorId) ? { authorId: asString(item.authorId) } : {}),
       ...(images.length ? { images } : {}),
+      ...(likedBy.length ? { likedBy } : {}),
+      ...(comments.length ? { comments } : {}),
     } satisfies MissionaryUpdate] : [];
   });
   return {
@@ -397,6 +426,8 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
   const addUpdate = useCallback(async (missionaryId: string, update: {
     title: string;
     body: string;
+    location?: string;
+    date?: string;
     photos?: UpdatePhotoInput[];
   }) => {
     if (!user) throw new Error('Sign in to post an update.');
@@ -404,7 +435,7 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
     if (!missionary) throw new Error('Missionary not found.');
     const photos = (update.photos ?? []).slice(0, MAX_UPDATE_PHOTOS);
     const now = new Date();
-    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const date = update.date ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const id = `${missionaryId}-update-${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`;
     const isPreview = user.id === PREVIEW_USER_ID;
     const savedPaths: string[] = [];
@@ -432,9 +463,11 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
     const item: MissionaryUpdate = {
       id,
       title: update.title.trim(),
+      ...(update.location?.trim() ? { location: update.location.trim() } : {}),
       body: update.body.trim(),
       date,
       author: user.name || 'You',
+      authorId: user.id,
       ...(images.length ? { images } : {}),
     };
     if (isPreview) {
@@ -457,6 +490,125 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
       await removeSaved();
       throw error;
     }
+  }, [missionaries, user]);
+
+  const updateUpdate = useCallback(async (
+    missionaryId: string,
+    updateId: string,
+    changes: { title: string; body: string; location?: string; date: string },
+  ) => {
+    if (!user) throw new Error('Sign in to edit an update.');
+    const missionary = missionaries.find((item) => item.id === missionaryId);
+    if (!missionary) throw new Error('Missionary not found.');
+    const target = missionary.updates.find((item) => item.id === updateId);
+    if (!target) throw new Error('Update not found.');
+    const targetAuthor = target.author.replace(/\s*\([^)]*\)\s*$/, '').trim().toLocaleLowerCase();
+    const currentAuthor = user.name.trim().toLocaleLowerCase();
+    const isLegacyOwnUpdate = targetAuthor === currentAuthor || (user.id === PREVIEW_USER_ID && targetAuthor === 'you');
+    if (target.authorId ? target.authorId !== user.id : !isLegacyOwnUpdate) {
+      throw new Error('You can only edit your own updates.');
+    }
+
+    const updates = missionary.updates.map((item) => item.id === updateId
+      ? {
+        ...item,
+        title: changes.title.trim(),
+        body: changes.body.trim(),
+        date: changes.date,
+        ...(changes.location?.trim() ? { location: changes.location.trim() } : { location: undefined }),
+      }
+      : item);
+    if (user.id !== PREVIEW_USER_ID) {
+      await saveWithTimeout(updateDoc(
+        doc(getFirebaseFirestore(), 'users', user.id, 'missionaries', missionaryId),
+        { updates: omitUndefined(updates) },
+      ));
+    }
+    setData((current) => current.userId === user.id
+      ? { ...current, missionaries: current.missionaries.map((item) => item.id === missionaryId ? { ...item, updates } : item) }
+      : current);
+  }, [missionaries, user]);
+
+  const deleteUpdate = useCallback(async (missionaryId: string, updateId: string) => {
+    if (!user) throw new Error('Sign in to delete an update.');
+    const missionary = missionaries.find((item) => item.id === missionaryId);
+    if (!missionary) throw new Error('Missionary not found.');
+    const target = missionary.updates.find((item) => item.id === updateId);
+    if (!target) throw new Error('Update not found.');
+    const targetAuthor = target.author.replace(/\s*\([^)]*\)\s*$/, '').trim().toLocaleLowerCase();
+    const currentAuthor = user.name.trim().toLocaleLowerCase();
+    const isLegacyOwnUpdate = targetAuthor === currentAuthor || (user.id === PREVIEW_USER_ID && targetAuthor === 'you');
+    if (target.authorId ? target.authorId !== user.id : !isLegacyOwnUpdate) {
+      throw new Error('You can only delete your own updates.');
+    }
+
+    const updates = missionary.updates.filter((item) => item.id !== updateId);
+    if (user.id !== PREVIEW_USER_ID) {
+      await saveWithTimeout(updateDoc(
+        doc(getFirebaseFirestore(), 'users', user.id, 'missionaries', missionaryId),
+        { updates: omitUndefined(updates) },
+      ));
+      const photoPaths = [target.imagePath, ...(target.images ?? []).map((image) => image.path)].filter((path): path is string => !!path);
+      await Promise.all(photoPaths.map((path) => deletePhoto(path)));
+    }
+    setData((current) => current.userId === user.id
+      ? { ...current, missionaries: current.missionaries.map((item) => item.id === missionaryId ? { ...item, updates } : item) }
+      : current);
+  }, [missionaries, user]);
+
+  const toggleUpdateLike = useCallback(async (missionaryId: string, updateId: string) => {
+    if (!user) throw new Error('Sign in to like an update.');
+    const missionary = missionaries.find((item) => item.id === missionaryId);
+    const target = missionary?.updates.find((item) => item.id === updateId);
+    if (!missionary || !target) throw new Error('Update not found.');
+
+    const likedBy = target.likedBy ?? [];
+    const nextLikedBy = likedBy.includes(user.id)
+      ? likedBy.filter((id) => id !== user.id)
+      : [...likedBy, user.id];
+    const updates = missionary.updates.map((item) => item.id === updateId
+      ? { ...item, likedBy: nextLikedBy }
+      : item);
+
+    if (user.id !== PREVIEW_USER_ID) {
+      await saveWithTimeout(updateDoc(
+        doc(getFirebaseFirestore(), 'users', user.id, 'missionaries', missionaryId),
+        { updates: omitUndefined(updates) },
+      ));
+    }
+    setData((current) => current.userId === user.id
+      ? { ...current, missionaries: current.missionaries.map((item) => item.id === missionaryId ? { ...item, updates } : item) }
+      : current);
+  }, [missionaries, user]);
+
+  const addUpdateComment = useCallback(async (missionaryId: string, updateId: string, body: string) => {
+    if (!user) throw new Error('Sign in to comment on an update.');
+    const trimmedBody = body.trim();
+    if (!trimmedBody) return;
+    const missionary = missionaries.find((item) => item.id === missionaryId);
+    const target = missionary?.updates.find((item) => item.id === updateId);
+    if (!missionary || !target) throw new Error('Update not found.');
+
+    const comment: MissionaryUpdateComment = {
+      id: `${updateId}-comment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      author: user.name || 'You',
+      authorId: user.id,
+      body: trimmedBody,
+      createdAt: new Date().toISOString(),
+    };
+    const updates = missionary.updates.map((item) => item.id === updateId
+      ? { ...item, comments: [...(item.comments ?? []), comment] }
+      : item);
+
+    if (user.id !== PREVIEW_USER_ID) {
+      await saveWithTimeout(updateDoc(
+        doc(getFirebaseFirestore(), 'users', user.id, 'missionaries', missionaryId),
+        { updates: omitUndefined(updates) },
+      ));
+    }
+    setData((current) => current.userId === user.id
+      ? { ...current, missionaries: current.missionaries.map((item) => item.id === missionaryId ? { ...item, updates } : item) }
+      : current);
   }, [missionaries, user]);
 
   const updateMissionary = useCallback(async (missionaryId: string, form: MissionaryForm) => {
@@ -683,6 +835,10 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
     addMissionary,
     toggleFavorite,
     addUpdate,
+    updateUpdate,
+    deleteUpdate,
+    toggleUpdateLike,
+    addUpdateComment,
     updateMissionary,
     updateMissionDetails,
     deleteMissionary,
