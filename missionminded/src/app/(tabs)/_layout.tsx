@@ -3,26 +3,22 @@ import { createContext, useContext, useState } from 'react';
 import { Image, Text, View, type ColorValue } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import chatBlue from '../../../assets/images/chat-blue.png';
+import chatLightBlue from '../../../assets/images/chat-light-blue.png';
+import homeBlue from '../../../assets/images/home-blue.png';
+import homeLightBlue from '../../../assets/images/home-light-blue.png';
+import missionaryBlue from '../../../assets/images/missionary-blue.png';
+import missionaryLightBlue from '../../../assets/images/missionary-light-blue.png';
+import settingsBlue from '../../../assets/images/settings-blue.png';
+import settingsLightBlue from '../../../assets/images/settings-light-blue.png';
 
 type TabName = 'home' | 'missionary' | 'chat' | 'settings';
 
 const tabAssets: Record<TabName, { idle: number; active: number }> = {
-  home: {
-    idle: require('../../../assets/images/home-light-blue.png'),
-    active: require('../../../assets/images/home-blue.png'),
-  },
-  missionary: {
-    idle: require('../../../assets/images/missionary-light-blue.png'),
-    active: require('../../../assets/images/missionary-blue.png'),
-  },
-  chat: {
-    idle: require('../../../assets/images/chat-light-blue.png'),
-    active: require('../../../assets/images/chat-blue.png'),
-  },
-  settings: {
-    idle: require('../../../assets/images/settings-light-blue.png'),
-    active: require('../../../assets/images/settings-blue.png'),
-  },
+  home: { idle: homeLightBlue, active: homeBlue },
+  missionary: { idle: missionaryLightBlue, active: missionaryBlue },
+  chat: { idle: chatLightBlue, active: chatBlue },
+  settings: { idle: settingsLightBlue, active: settingsBlue },
 };
 
 const TabHoverContext = createContext<{
@@ -78,7 +74,7 @@ function tabLabel(tab: TabName, title: string) {
     return (
       <Text
         style={{
-          color: isHovered ? 'rgba(136, 176, 224, 0.4)' : color,
+          color: isHovered ? colors.navy : color,
           fontFamily: 'DM Sans',
           fontSize: 11,
           fontWeight: '600',

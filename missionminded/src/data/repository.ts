@@ -65,6 +65,8 @@ export type MissionaryDetails = {
   code?: string;
   /** True when this supporter added the missionary first and owns the public directory card. */
   isCodeOwner?: boolean;
+  /** Shows this missionary first by default on Home, Missionary, and Updates. */
+  isFavorite?: boolean;
   /** Uploaded missionary photo (Firebase Storage download URL). Shown on the home page card. */
   photoUrl?: string;
   /** Storage path of `photoUrl`, so the old file can be deleted when the photo changes. */

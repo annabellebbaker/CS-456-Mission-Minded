@@ -57,7 +57,7 @@ export default function RootLayout() {
     const stylesheet = document.createElement('link');
     stylesheet.rel = 'stylesheet';
     stylesheet.href =
-      'https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Happy+Monkey&family=McLaren&family=Scope+One&display=swap';
+      'https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Damion&family=Happy+Monkey&family=McLaren&family=Scope+One&display=swap';
     document.head.appendChild(stylesheet);
 
     return () => {

@@ -25,6 +25,7 @@ type MissionariesContextValue = {
   missionaries: MissionaryDetails[];
   getById: (id: string) => MissionaryDetails | undefined;
   addMissionary: (form: MissionaryForm) => Promise<MissionaryDetails>;
+  toggleFavorite: (missionaryId: string) => Promise<void>;
   addUpdate: (missionaryId: string, update: {
     title: string;
     body: string;
@@ -207,6 +208,7 @@ function normalizeMissionary(id: string, value: unknown): MissionaryDetails {
     firstName,
     lastName,
     relationship: asString(raw.relationship, 'Supporter'),
+    isFavorite: raw.isFavorite === true,
     ...(/^\d{8}$/.test(asString(raw.code)) ? { code: asString(raw.code), isCodeOwner: raw.isCodeOwner !== false } : {}),
     ...(asString(raw.photoUrl) ? { photoUrl: asString(raw.photoUrl) } : {}),
     ...(asString(raw.photoPath) ? { photoPath: asString(raw.photoPath) } : {}),
@@ -254,7 +256,9 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
   const codeBackfillTried = useRef(new Set<string>());
 
   const missionaries = useMemo(
-    () => data.userId === user?.id ? data.missionaries : [],
+    () => data.userId === user?.id
+      ? [...data.missionaries].sort((left, right) => Number(right.isFavorite === true) - Number(left.isFavorite === true))
+      : [],
     [data.missionaries, data.userId, user?.id],
   );
   const checked = useMemo(
@@ -263,7 +267,7 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
   );
   const selectedId = missionaries.some((missionary) => missionary.id === selectedIdPreference)
     ? selectedIdPreference
-    : missionaries[0]?.id ?? '';
+    : missionaries.find((missionary) => missionary.isFavorite)?.id ?? missionaries[0]?.id ?? '';
 
   useEffect(() => {
     if (!user) return;
@@ -363,6 +367,32 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
       : current);
     return missionary;
   }, [user]);
+
+  const toggleFavorite = useCallback(async (missionaryId: string) => {
+    if (!user) throw new Error('Sign in to favorite a missionary.');
+    const existing = missionaries.find((item) => item.id === missionaryId);
+    if (!existing) throw new Error('Missionary not found.');
+    const isFavorite = existing.isFavorite !== true;
+    const updated = { ...existing, isFavorite };
+
+    if (user.id !== PREVIEW_USER_ID) {
+      await saveWithTimeout(updateDoc(
+        doc(getFirebaseFirestore(), 'users', user.id, 'missionaries', missionaryId),
+        { isFavorite },
+      ));
+    }
+
+    setData((current) => current.userId === user.id
+      ? { ...current, missionaries: current.missionaries.map((item) => item.id === missionaryId ? updated : item) }
+      : current);
+    setSelectedId((currentPreference) => {
+      if (isFavorite) return missionaryId;
+      if (currentPreference !== missionaryId) return currentPreference;
+      return missionaries.find((item) => item.id !== missionaryId && item.isFavorite)?.id
+        ?? missionaries.find((item) => item.id !== missionaryId)?.id
+        ?? '';
+    });
+  }, [missionaries, user]);
 
   const addUpdate = useCallback(async (missionaryId: string, update: {
     title: string;
@@ -651,6 +681,7 @@ export function MissionariesProvider({ children }: { children: ReactNode }) {
     missionaries,
     getById: (id) => missionaries.find((missionary) => missionary.id === id),
     addMissionary,
+    toggleFavorite,
     addUpdate,
     updateMissionary,
     updateMissionDetails,

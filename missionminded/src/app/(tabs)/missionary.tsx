@@ -9,7 +9,38 @@ import { MissionaryPicker } from '@/components/missionary-picker';
 import { formatMissionaryCode } from '@/data/missionary-code';
 import { useMissionaries } from '@/data/missionaries';
 import { usePhotoUri } from '@/data/photo-store';
+import { calculateReturnHomeDate, parseMissionDate, type MissionaryDetails } from '@/data/repository';
 import { colors, spacing } from '@/theme/colors';
+
+function getMissionProgress(missionary: MissionaryDetails, now = new Date()) {
+  const startDate = missionary.moments
+    .filter((moment) => ['core-assigned', 'core-serving', 'core-mtc'].includes(moment.id ?? ''))
+    .map((moment) => parseMissionDate(moment.when))
+    .filter((date): date is Date => date !== null)
+    .sort((left, right) => left.getTime() - right.getTime())[0];
+  const homeMoment = missionary.moments.find((moment) => moment.id === 'core-home' && parseMissionDate(moment.when))
+    ?? missionary.moments.find((moment) => moment.phase === 'home' && parseMissionDate(moment.when));
+  if (!startDate) return null;
+
+  const endDate = parseMissionDate(homeMoment?.when)
+    ?? calculateReturnHomeDate(startDate, missionary.missionLength);
+  if (!endDate) return null;
+
+  const dayMs = 24 * 60 * 60 * 1000;
+  const toUtcDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const startDay = toUtcDay(startDate);
+  const endDay = toUtcDay(endDate);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const totalMissionDays = Math.round((endDay - startDay) / dayMs);
+  if (totalMissionDays <= 0) return null;
+
+  const daysElapsed = Math.min(totalMissionDays, Math.max(0, Math.floor((toUtcDay(today) - startDay) / dayMs)));
+  const daysLeftUntilHome = Math.max(0, Math.ceil((endDay - toUtcDay(today)) / dayMs));
+  return {
+    daysRemaining: daysLeftUntilHome,
+    percent: (daysElapsed / totalMissionDays) * 100,
+  };
+}
 
 export default function MissionaryTabScreen() {
   const { missionaries, getById, selectedId, deleteMissionary } = useMissionaries();
@@ -18,6 +49,7 @@ export default function MissionaryTabScreen() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const profilePhotoUri = usePhotoUri(missionary?.profilePhotoUrl);
+  const missionProgress = missionary ? getMissionProgress(missionary) : null;
 
   if (!missionary) {
     return (
@@ -62,9 +94,29 @@ export default function MissionaryTabScreen() {
               </Text>
             )}
           </View>
-          <Text accessibilityRole="header" style={styles.missionaryName}>
-            {missionary.title} {missionary.firstName} {missionary.lastName}
-          </Text>
+          <View style={styles.missionaryInfo}>
+            <Text accessibilityRole="header" style={styles.missionaryName}>
+              {missionary.title} {missionary.firstName} {missionary.lastName}
+            </Text>
+            <View style={styles.missionProgressRow}>
+              <View
+                accessibilityRole="progressbar"
+                accessibilityLabel={missionProgress
+                  ? `Mission progress, ${missionProgress.daysRemaining} days until home`
+                  : 'Mission progress unavailable; add an MTC date'}
+                accessibilityValue={missionProgress
+                  ? { min: 0, max: 100, now: missionProgress.percent }
+                  : undefined}
+                style={styles.missionProgressTrack}>
+                {missionProgress && (
+                  <View style={[styles.missionProgressFill, { width: `${missionProgress.percent}%` }]} />
+                )}
+              </View>
+              <Text style={styles.missionProgressPercent}>
+                {missionProgress ? `${Math.round(missionProgress.percent)}%` : '--%'}
+              </Text>
+            </View>
+          </View>
         </View>
 
         <View style={styles.codeCard}>
@@ -170,6 +222,7 @@ const styles = StyleSheet.create({
   codeValue: { color: colors.navy, fontSize: 22, fontWeight: '700', letterSpacing: 1.5, fontVariant: ['tabular-nums'] },
   codePending: { color: colors.textSecondary, fontSize: 13 },
   missionaryIdentity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.xs },
+  missionaryInfo: { flex: 1, minWidth: 0, gap: spacing.xs },
   profilePhotoFrame: {
     width: 88,
     height: 88,
@@ -183,7 +236,11 @@ const styles = StyleSheet.create({
   },
   profilePhoto: { width: '100%', height: '100%' },
   profileInitials: { color: colors.navy, fontSize: 20, fontWeight: '700' },
-  missionaryName: { flex: 1, color: colors.navy, fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  missionaryName: { color: colors.navy, fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  missionProgressRow: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 4 },
+  missionProgressTrack: { flex: 1, height: 10, overflow: 'hidden', borderRadius: 999, backgroundColor: '#E2ECF7' },
+  missionProgressFill: { height: '100%', borderRadius: 999, backgroundColor: '#88B0E0' },
+  missionProgressPercent: { color: colors.navy, fontSize: 15, fontWeight: '700', textAlign: 'right' },
   eyebrow: { marginTop: spacing.xs, color: colors.textSecondary, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 },
   journeyButton: {
     minHeight: 52,
