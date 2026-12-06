@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
   feed: { flex: 1 },
   scrollContent: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxl + 64 },
   content: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: spacing.md },
-  pageTitle: { color: colors.navy, fontSize: 27, fontWeight: '700' },
+  pageTitle: { color: colors.navy, fontFamily: 'Bowlby One', fontSize: 30, fontWeight: '400', textTransform: 'uppercase' },
   caption: { color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
   entryCard: { gap: spacing.xs, padding: spacing.lg, borderWidth: 1, borderColor: '#D6DEE6', borderRadius: 16 },
   entryDate: { color: colors.textSecondary, fontSize: 12, fontWeight: '700', letterSpacing: 0.6 },

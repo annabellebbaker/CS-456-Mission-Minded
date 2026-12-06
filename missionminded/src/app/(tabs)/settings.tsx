@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.white },
   scrollContent: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxl },
   content: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: spacing.md },
-  pageTitle: { color: colors.navy, fontSize: 27, fontWeight: '700' },
+  pageTitle: { color: colors.navy, fontFamily: 'Bowlby One', fontSize: 30, fontWeight: '400', textTransform: 'uppercase' },
   supporterCard: {
     flexDirection: 'row',
     alignItems: 'center',

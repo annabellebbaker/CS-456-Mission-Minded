@@ -1,3 +1,4 @@
+import { createContext, useContext, type ReactNode } from 'react';
 import {
   Text as NativeText,
   TextInput as NativeTextInput,
@@ -7,10 +8,18 @@ import {
 
 import { fonts } from '@/theme/fonts';
 
+const AppTextFontContext = createContext<string | null>(null);
+
+export function AppTextFontProvider({ fontFamily, children }: { fontFamily: string; children: ReactNode }) {
+  return <AppTextFontContext.Provider value={fontFamily}>{children}</AppTextFontContext.Provider>;
+}
+
 export function AppText({ style, ...props }: TextProps) {
-  return <NativeText {...props} style={[{ fontFamily: fonts.body }, style]} />;
+  const fontFamily = useContext(AppTextFontContext) ?? fonts.body;
+  return <NativeText {...props} style={[{ fontFamily }, style]} />;
 }
 
 export function AppTextInput({ style, ...props }: TextInputProps) {
-  return <NativeTextInput {...props} style={[{ fontFamily: fonts.body }, style]} />;
+  const fontFamily = useContext(AppTextFontContext) ?? fonts.body;
+  return <NativeTextInput {...props} style={[{ fontFamily }, style]} />;
 }

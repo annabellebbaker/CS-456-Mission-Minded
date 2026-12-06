@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText as Text } from '@/components/app-text';
+import { AppText as Text, AppTextFontProvider } from '@/components/app-text';
 import { MissionDetails } from '../../components/mission-details';
 import { MissionaryPicker } from '@/components/missionary-picker';
 import { formatMissionaryCode } from '@/data/missionary-code';
@@ -54,13 +54,15 @@ export default function MissionaryTabScreen() {
   if (!missionary) {
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.scrollContent}>
-        <View style={styles.content}>
-          <Text style={styles.pageTitle}>Missionary</Text>
-          <Text style={styles.caption}>Add a Missionary to see their mission details.</Text>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/add-missionary')} style={styles.dashedButton}>
-            <Text style={styles.dashedButtonText}>+ Add a Missionary</Text>
-          </Pressable>
-        </View>
+        <AppTextFontProvider fontFamily="DM Sans">
+          <View style={styles.content}>
+            <Text style={styles.pageTitle}>Missionary</Text>
+            <Text style={styles.caption}>Add a Missionary to see their mission details.</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/add-missionary')} style={styles.dashedButton}>
+              <Text style={styles.dashedButtonText}>+ Add a Missionary</Text>
+            </Pressable>
+          </View>
+        </AppTextFontProvider>
       </ScrollView>
     );
   }
@@ -80,7 +82,8 @@ export default function MissionaryTabScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-      <View style={styles.content}>
+      <AppTextFontProvider fontFamily="DM Sans">
+        <View style={styles.content}>
         <Text style={styles.pageTitle}>Missionary</Text>
         <MissionaryPicker />
 
@@ -112,9 +115,12 @@ export default function MissionaryTabScreen() {
                   <View style={[styles.missionProgressFill, { width: `${missionProgress.percent}%` }]} />
                 )}
               </View>
-              <Text style={styles.missionProgressPercent}>
-                {missionProgress ? `${Math.round(missionProgress.percent)}%` : '--%'}
-              </Text>
+              <View style={styles.missionProgressCopy}>
+                <Text style={styles.missionProgressPercent}>
+                  {missionProgress ? `${Math.round(missionProgress.percent)}%` : '--%'}
+                </Text>
+                <Text style={styles.missionProgressDone}>done</Text>
+              </View>
             </View>
           </View>
         </View>
@@ -195,7 +201,8 @@ export default function MissionaryTabScreen() {
             </View>
           )}
         </View>
-      </View>
+        </View>
+      </AppTextFontProvider>
     </ScrollView>
   );
 }
@@ -204,7 +211,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.white },
   scrollContent: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxl },
   content: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: spacing.md },
-  pageTitle: { color: colors.navy, fontSize: 27, fontWeight: '700' },
+  pageTitle: { color: colors.navy, fontFamily: 'Bowlby One', fontSize: 30, fontWeight: '400', textTransform: 'uppercase' },
   caption: { color: colors.textSecondary, fontSize: 14 },
   codeCard: {
     flexDirection: 'row',
@@ -219,7 +226,7 @@ const styles = StyleSheet.create({
   codeCopy: { flex: 1, minWidth: 0, gap: 2 },
   codeLabel: { color: colors.textSecondary, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 },
   codeHint: { color: colors.textSecondary, fontSize: 12, lineHeight: 17 },
-  codeValue: { color: colors.navy, fontSize: 22, fontWeight: '700', letterSpacing: 1.5, fontVariant: ['tabular-nums'] },
+  codeValue: { color: colors.navy, fontFamily: 'Bowlby One', fontSize: 22, fontWeight: '400', letterSpacing: 1.5, fontVariant: ['tabular-nums'] },
   codePending: { color: colors.textSecondary, fontSize: 13 },
   missionaryIdentity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.xs },
   missionaryInfo: { flex: 1, minWidth: 0, gap: spacing.xs },
@@ -240,7 +247,9 @@ const styles = StyleSheet.create({
   missionProgressRow: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 4 },
   missionProgressTrack: { flex: 1, height: 10, overflow: 'hidden', borderRadius: 999, backgroundColor: '#E2ECF7' },
   missionProgressFill: { height: '100%', borderRadius: 999, backgroundColor: '#88B0E0' },
+  missionProgressCopy: { alignItems: 'flex-end' },
   missionProgressPercent: { color: colors.navy, fontSize: 15, fontWeight: '700', textAlign: 'right' },
+  missionProgressDone: { alignSelf: 'flex-start', marginTop: -2, color: colors.textSecondary, fontSize: 12, lineHeight: 14 },
   eyebrow: { marginTop: spacing.xs, color: colors.textSecondary, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 },
   journeyButton: {
     minHeight: 52,
