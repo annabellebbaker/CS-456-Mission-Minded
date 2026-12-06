@@ -1,72 +1,148 @@
 import { Tabs } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import type { SymbolViewProps } from 'expo-symbols';
-import { View, type ColorValue } from 'react-native';
+import { createContext, useContext, useState } from 'react';
+import { Image, Text, View, type ColorValue } from 'react-native';
 
 import { colors } from '@/theme/colors';
 
-type TabIconName = NonNullable<SymbolViewProps['name']>;
+type TabName = 'home' | 'missionary' | 'chat' | 'settings';
 
-function tabIcon(name: TabIconName) {
-  return function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
+const tabAssets: Record<TabName, { idle: number; active: number }> = {
+  home: {
+    idle: require('../../../assets/images/home-light-blue.png'),
+    active: require('../../../assets/images/home-blue.png'),
+  },
+  missionary: {
+    idle: require('../../../assets/images/missionary-light-blue.png'),
+    active: require('../../../assets/images/missionary-blue.png'),
+  },
+  chat: {
+    idle: require('../../../assets/images/chat-light-blue.png'),
+    active: require('../../../assets/images/chat-blue.png'),
+  },
+  settings: {
+    idle: require('../../../assets/images/settings-light-blue.png'),
+    active: require('../../../assets/images/settings-blue.png'),
+  },
+};
+
+const TabHoverContext = createContext<{
+  hoveredTab: TabName | null;
+  setHoveredTab: (tab: TabName | null) => void;
+}>({ hoveredTab: null, setHoveredTab: () => {} });
+
+function tabIcon(tab: TabName) {
+  return function TabIcon({ focused }: { color: ColorValue; focused: boolean }) {
+    const { hoveredTab, setHoveredTab } = useContext(TabHoverContext);
+    const highlighted = focused || hoveredTab === tab;
+    const iconSize = tab === 'missionary' ? 56 : tab === 'chat' ? 44 : 48;
+
     return (
       <View
+        onPointerEnter={() => setHoveredTab(tab)}
+        onPointerLeave={() => setHoveredTab(null)}
         style={{
+          alignItems: 'center',
+          justifyContent: 'center',
           paddingHorizontal: 14,
           paddingVertical: 3,
           borderRadius: 999,
-          backgroundColor: focused ? colors.tabActiveBg : 'transparent',
+          transform: [{ translateY: 6 }],
         }}>
-        <SymbolView name={name} tintColor={color ?? colors.tabInactive} size={22} />
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 8,
+            right: 0,
+            bottom: -8,
+            left: 0,
+            borderRadius: 999,
+            backgroundColor: highlighted ? colors.tabActiveBg : 'transparent',
+          }}
+        />
+        <Image
+          source={highlighted ? tabAssets[tab].active : tabAssets[tab].idle}
+          resizeMode="contain"
+          style={{ width: iconSize, height: iconSize }}
+        />
       </View>
     );
   };
 }
 
+function tabLabel(tab: TabName, title: string) {
+  return function TabLabel({ focused, color }: { focused: boolean; color: ColorValue }) {
+    const { hoveredTab } = useContext(TabHoverContext);
+    const isHovered = hoveredTab === tab;
+
+    return (
+      <Text
+        style={{
+          color: isHovered ? 'rgba(136, 176, 224, 0.4)' : color,
+          fontFamily: 'DM Sans',
+          fontSize: 11,
+          fontWeight: '600',
+          opacity: focused && !isHovered ? 1 : undefined,
+          transform: [{ translateY: 9 }],
+        }}>
+        {title}
+      </Text>
+    );
+  };
+}
+
 export default function TabLayout() {
+  const [hoveredTab, setHoveredTab] = useState<TabName | null>(null);
+
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.navy,
-        tabBarInactiveTintColor: colors.tabInactive,
-        tabBarStyle: {
-          backgroundColor: colors.white,
-          borderTopColor: colors.border,
-          height: 68,
-          paddingTop: 8,
-          paddingBottom: 8,
-        },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
-      }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: tabIcon({ ios: 'house.fill', android: 'home', web: 'home' }),
-        }}
-      />
-      <Tabs.Screen
-        name="missionary"
-        options={{
-          title: 'Missionary',
-          tabBarIcon: tabIcon({ ios: 'person.crop.circle.fill', android: 'account_circle', web: 'account_circle' }),
-        }}
-      />
-      <Tabs.Screen
-        name="updates"
-        options={{
-          title: 'Updates',
-          tabBarIcon: tabIcon({ ios: 'bubble.left.and.bubble.right.fill', android: 'chat_bubble', web: 'chat_bubble' }),
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: 'Settings',
-          tabBarIcon: tabIcon({ ios: 'gearshape.fill', android: 'settings', web: 'settings' }),
-        }}
-      />
-    </Tabs>
+    <TabHoverContext.Provider value={{ hoveredTab, setHoveredTab }}>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: colors.navy,
+          tabBarInactiveTintColor: colors.tabInactive,
+          tabBarStyle: {
+            backgroundColor: colors.white,
+            borderTopColor: colors.border,
+            height: 80,
+            paddingTop: 5,
+            paddingBottom: 5,
+          },
+          tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        }}>
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: 'Home',
+            tabBarIcon: tabIcon('home'),
+            tabBarLabel: tabLabel('home', 'Home'),
+          }}
+        />
+        <Tabs.Screen
+          name="missionary"
+          options={{
+            title: 'Missionary',
+            tabBarIcon: tabIcon('missionary'),
+            tabBarLabel: tabLabel('missionary', 'Missionary'),
+          }}
+        />
+        <Tabs.Screen
+          name="updates"
+          options={{
+            title: 'Updates',
+            tabBarIcon: tabIcon('chat'),
+            tabBarLabel: tabLabel('chat', 'Updates'),
+          }}
+        />
+        <Tabs.Screen
+          name="settings"
+          options={{
+            title: 'Settings',
+            tabBarIcon: tabIcon('settings'),
+            tabBarLabel: tabLabel('settings', 'Settings'),
+          }}
+        />
+      </Tabs>
+    </TabHoverContext.Provider>
   );
 }

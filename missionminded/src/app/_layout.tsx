@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
+import { useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { ScopeOne_400Regular } from '@expo-google-fonts/scope-one';
@@ -49,6 +50,21 @@ export default function RootLayout() {
     ScopeOne: ScopeOne_400Regular,
     McLaren_400Regular,
   });
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+
+    const stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href =
+      'https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Happy+Monkey&family=McLaren&family=Scope+One&display=swap';
+    document.head.appendChild(stylesheet);
+
+    return () => {
+      document.head.removeChild(stylesheet);
+    };
+  }, []);
+
   if (!fontsLoaded && !fontError) return null;
 
   return (
