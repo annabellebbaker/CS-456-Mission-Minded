@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 
 import { AppText as Text, AppTextFontProvider, AppTextInput as TextInput } from '@/components/app-text';
@@ -710,6 +710,8 @@ export default function UpdatesScreen() {
         </Pressable>
       )}
       <Modal visible={!!activeUpdate} animationType="slide" onRequestClose={() => setActiveUpdateId(null)}>
+        {/* Modals render in their own native window, so they need their own provider to get the notch/status bar insets. */}
+        <SafeAreaProvider>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.detailKeyboardAvoiding}>
@@ -789,6 +791,7 @@ export default function UpdatesScreen() {
           )}
           </SafeAreaView>
         </KeyboardAvoidingView>
+        </SafeAreaProvider>
       </Modal>
     </View>
     </AppTextFontProvider>
@@ -957,7 +960,7 @@ const styles = StyleSheet.create({
   emptyHint: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
   detailModal: { flex: 1, backgroundColor: colors.white },
   detailKeyboardAvoiding: { flex: 1 },
-  detailModalHeader: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, borderBottomWidth: 1, borderBottomColor: '#D6DEE6' },
+  detailModalHeader: { minHeight: 56, marginTop: Platform.OS === 'web' ? 0 : spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, borderBottomWidth: 1, borderBottomColor: '#D6DEE6' },
   detailModalTitle: { color: colors.navy, fontSize: 18, fontWeight: '700' },
   closePostButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: '#F0F4F7' },
   closePostText: { color: colors.navy, fontSize: 24, lineHeight: 27 },
