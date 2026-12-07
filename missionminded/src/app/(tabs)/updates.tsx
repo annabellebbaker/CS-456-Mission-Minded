@@ -232,7 +232,9 @@ function UpdateCard({
   return (
     <View style={styles.entryCard}>
       <View style={styles.entryHeader}>
-        <UpdateAuthor author={update.author} missionary={missionary} />
+        <View style={styles.entryHeaderAuthor}>
+          <UpdateAuthor author={update.author} missionary={missionary} />
+        </View>
         {canEdit && (
           <Pressable
             accessibilityRole="button"
@@ -803,12 +805,14 @@ const styles = StyleSheet.create({
   caption: { color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
   entryCard: { gap: spacing.sm, paddingVertical: spacing.md, borderWidth: 0, borderRadius: 0, backgroundColor: colors.white },
   entryHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  editPostButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
+  // On iOS/Android the author row otherwise grows to the full width and pushes the edit button off the card.
+  entryHeaderAuthor: { flex: 1, minWidth: 0 },
+  editPostButton: { width: 36, height: 36, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   authorDetails: { flex: 1, gap: 0 },
   authorAvatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#E2ECF7' },
   authorInitials: { color: colors.navy, fontSize: 14, fontWeight: '700' },
-  authorName: { color: colors.navy, fontFamily: 'Bowlby One', fontSize: 16, lineHeight: 18, fontWeight: '400', textTransform: 'uppercase' },
+  authorName: { color: colors.navy, fontFamily: 'Bowlby One', fontSize: 16, lineHeight: 22, fontWeight: '400', textTransform: 'uppercase' },
   authorRelationship: { color: '#88B0E0', fontSize: 13, lineHeight: 15, fontWeight: '500' },
   entryPreview: { gap: spacing.xs },
   locationRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

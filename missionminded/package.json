@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/bowlby-one": "^0.4.0",
+    "@expo-google-fonts/damion": "^0.4.0",
+    "@expo-google-fonts/dm-sans": "^0.4.0",
     "@expo-google-fonts/mclaren": "^0.4.1",
     "@expo-google-fonts/scope-one": "^0.4.1",
     "@expo/ui": "~58.0.23",

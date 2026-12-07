@@ -5,6 +5,9 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { ScopeOne_400Regular } from '@expo-google-fonts/scope-one';
 import { McLaren_400Regular } from '@expo-google-fonts/mclaren/400Regular';
+import { BowlbyOne_400Regular } from '@expo-google-fonts/bowlby-one/400Regular';
+import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
+import { Damion_400Regular } from '@expo-google-fonts/damion/400Regular';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -46,9 +49,14 @@ function PhoneFrame({ children }: { children: ReactNode }) {
 }
 
 export default function RootLayout() {
+  // On the phone, a font only works if it's registered here under the exact name the styles use.
+  // (The Google Fonts stylesheet below only exists in the browser.)
   const [fontsLoaded, fontError] = useFonts({
     ScopeOne: ScopeOne_400Regular,
     McLaren_400Regular,
+    'Bowlby One': BowlbyOne_400Regular,
+    'DM Sans': DMSans_400Regular,
+    Damion: Damion_400Regular,
   });
 
   useEffect(() => {
