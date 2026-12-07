@@ -525,7 +525,13 @@ const styles = StyleSheet.create({
     opacity: 0.95,
     ...textShadow,
   },
-  countdownNumberCompact: { fontSize: 64, lineHeight: 88, marginBottom: -15 },
+  countdownNumberCompact: {
+    fontFamily: "DM Sans ExtraBold",
+    fontSize: 64,
+    lineHeight: 88,
+    marginBottom: -15,
+    fontWeight: "400",
+  },
   countdownCaption: { flexDirection: "column", alignItems: "flex-start" },
   countdownUnit: {
     color: colors.white,
@@ -535,7 +541,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     ...textShadow,
   },
-  countdownUnitCompact: { fontSize: 16 },
+  countdownUnitCompact: { fontSize: 18, fontWeight: "700" },
   countdownTarget: {
     color: colors.white,
     fontFamily: "Damion",
@@ -546,7 +552,11 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     ...textShadow,
   },
-  countdownTargetCompact: { fontSize: 22, flexShrink: 1 },
+  countdownTargetCompact: {
+    fontSize: 24,
+    flexShrink: 1,
+    marginTop: 0,
+  },
   // Brand-blue pills stacked on the right edge.
   cardActions: { justifyContent: "flex-end", alignItems: "flex-end", gap: 6 },
   actionButton: {

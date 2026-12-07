@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
 import { AppText as Text, AppTextInput as TextInput } from '@/components/app-text';
@@ -176,8 +176,19 @@ export function MissionDetails({ missionary, onPressMap }: { missionary: Mission
   const openMissionaryEmail = () => {
     const email = details.missionaryEmail?.trim();
     if (!email) return;
-    void Linking.openURL(`mailto:${encodeURIComponent(email)}`).catch(() => {
-      Alert.alert('Unable to open email', 'No email app is available on this device.');
+    const gmailWebComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}`;
+
+    if (Platform.OS === 'web') {
+      void Linking.openURL(gmailWebComposeUrl).catch(() => {
+        Alert.alert('Unable to open Gmail', 'Please try again from your browser.');
+      });
+      return;
+    }
+
+    void Linking.openURL(`googlegmail:///co?to=${encodeURIComponent(email)}`).catch(() => {
+      void Linking.openURL(gmailWebComposeUrl).catch(() => {
+        Alert.alert('Unable to open Gmail', 'Gmail could not be opened on this device.');
+      });
     });
   };
 

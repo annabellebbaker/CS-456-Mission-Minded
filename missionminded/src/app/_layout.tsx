@@ -7,6 +7,7 @@ import { ScopeOne_400Regular } from '@expo-google-fonts/scope-one';
 import { McLaren_400Regular } from '@expo-google-fonts/mclaren/400Regular';
 import { BowlbyOne_400Regular } from '@expo-google-fonts/bowlby-one/400Regular';
 import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
+import { DMSans_800ExtraBold } from '@expo-google-fonts/dm-sans/800ExtraBold';
 import { Damion_400Regular } from '@expo-google-fonts/damion/400Regular';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -56,6 +57,7 @@ export default function RootLayout() {
     McLaren_400Regular,
     'Bowlby One': BowlbyOne_400Regular,
     'DM Sans': DMSans_400Regular,
+    'DM Sans ExtraBold': DMSans_800ExtraBold,
     Damion: Damion_400Regular,
   });
 

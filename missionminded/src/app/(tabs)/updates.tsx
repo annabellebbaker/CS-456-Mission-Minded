@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 
 import { AppText as Text, AppTextFontProvider, AppTextInput as TextInput } from '@/components/app-text';
@@ -124,14 +125,29 @@ function authorInitials(author: string) {
     : names[0].slice(0, 2).toUpperCase();
 }
 
-function UpdateAuthor({ author, missionary }: { author: string; missionary: MissionaryDetails }) {
+function UpdateAuthor({ author, authorId, missionary }: { author: string; authorId?: string; missionary: MissionaryDetails }) {
+  const { user } = useAuth();
+  const cleanName = cleanAuthorName(author);
+  const normalizedName = cleanName.replace(/\s+/g, ' ').toLocaleLowerCase();
+  const matchesCurrentProfile = !!user && (
+    authorId
+      ? authorId === user.id
+      : normalizedName === user.name.replace(/\s+/g, ' ').trim().toLocaleLowerCase()
+        || (user.id === PREVIEW_USER_ID && normalizedName === 'you')
+  );
+  const displayName = matchesCurrentProfile ? user.name : cleanName;
+
   return (
     <View style={styles.authorRow}>
       <View style={styles.authorAvatar} accessibilityElementsHidden>
-        <Text style={styles.authorInitials}>{authorInitials(author)}</Text>
+        {matchesCurrentProfile && user.profilePhotoUrl ? (
+          <PhotoImage url={user.profilePhotoUrl} contentFit="cover" style={styles.authorAvatarImage} />
+        ) : (
+          <Text style={styles.authorInitials}>{authorInitials(displayName)}</Text>
+        )}
       </View>
       <View style={styles.authorDetails}>
-        <Text style={styles.authorName}>{cleanAuthorName(author)}</Text>
+        <Text style={styles.authorName}>{displayName}</Text>
         <Text style={styles.authorRelationship}>{missionary.shortName}&apos;s {missionary.relationship.toLowerCase()}</Text>
       </View>
     </View>
@@ -233,7 +249,7 @@ function UpdateCard({
     <View style={styles.entryCard}>
       <View style={styles.entryHeader}>
         <View style={styles.entryHeaderAuthor}>
-          <UpdateAuthor author={update.author} missionary={missionary} />
+          <UpdateAuthor author={update.author} authorId={update.authorId} missionary={missionary} />
         </View>
         {canEdit && (
           <Pressable
@@ -391,7 +407,11 @@ function Composer({ missionary, update, onClose }: { missionary: MissionaryDetai
 
   return (
     <View style={styles.composer}>
-      <UpdateAuthor author={update?.author ?? user?.name ?? 'You'} missionary={missionary} />
+      <UpdateAuthor
+        author={update?.author ?? user?.name ?? 'You'}
+        authorId={update?.authorId ?? (!update ? user?.id : undefined)}
+        missionary={missionary}
+      />
       <Text style={styles.composerTitle}>{update ? 'Edit post' : 'New post'}</Text>
       <TextInput
         accessibilityLabel="Update title"
@@ -690,7 +710,10 @@ export default function UpdatesScreen() {
         </Pressable>
       )}
       <Modal visible={!!activeUpdate} animationType="slide" onRequestClose={() => setActiveUpdateId(null)}>
-        <View style={styles.detailModal}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.detailKeyboardAvoiding}>
+          <SafeAreaView edges={['top', 'bottom']} style={styles.detailModal}>
           <View style={styles.detailModalHeader}>
             <Text style={styles.detailModalTitle}>Post</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Close post" onPress={() => setActiveUpdateId(null)} style={styles.closePostButton}>
@@ -700,7 +723,7 @@ export default function UpdatesScreen() {
           {activeUpdate && (
             <ScrollView style={styles.detailFeed} contentContainerStyle={styles.detailContent} keyboardShouldPersistTaps="handled">
               <View style={styles.detailPost}>
-                <UpdateAuthor author={activeUpdate.author} missionary={missionary} />
+                <UpdateAuthor author={activeUpdate.author} authorId={activeUpdate.authorId} missionary={missionary} />
                 {!!activeUpdate.title && <Text style={styles.entryTitle}>{activeUpdate.title}</Text>}
                 {!!activeUpdate.location && (
                   <View style={styles.locationRow}>
@@ -764,7 +787,8 @@ export default function UpdatesScreen() {
               {!!commentError && <Text accessibilityRole="alert" style={styles.errorText}>{commentError}</Text>}
             </View>
           )}
-        </View>
+          </SafeAreaView>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
     </AppTextFontProvider>
@@ -811,6 +835,7 @@ const styles = StyleSheet.create({
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   authorDetails: { flex: 1, gap: 0 },
   authorAvatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#E2ECF7' },
+  authorAvatarImage: { width: '100%', height: '100%', borderRadius: 24 },
   authorInitials: { color: colors.navy, fontSize: 14, fontWeight: '700' },
   authorName: { color: colors.navy, fontFamily: 'Bowlby One', fontSize: 16, lineHeight: 22, fontWeight: '400', textTransform: 'uppercase' },
   authorRelationship: { color: '#88B0E0', fontSize: 13, lineHeight: 15, fontWeight: '500' },
@@ -931,6 +956,7 @@ const styles = StyleSheet.create({
   noticeText: { color: colors.navy, fontSize: 14, textAlign: 'center' },
   emptyHint: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
   detailModal: { flex: 1, backgroundColor: colors.white },
+  detailKeyboardAvoiding: { flex: 1 },
   detailModalHeader: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, borderBottomWidth: 1, borderBottomColor: '#D6DEE6' },
   detailModalTitle: { color: colors.navy, fontSize: 18, fontWeight: '700' },
   closePostButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: '#F0F4F7' },
@@ -945,7 +971,7 @@ const styles = StyleSheet.create({
   commentAuthor: { color: colors.navy, fontSize: 13, fontWeight: '700' },
   commentDate: { color: colors.textSecondary, fontSize: 11 },
   commentBody: { color: colors.text, fontSize: 14, lineHeight: 20 },
-  commentComposer: { gap: spacing.xs, padding: spacing.md, borderTopWidth: 1, borderTopColor: '#D6DEE6', backgroundColor: colors.white },
+  commentComposer: { gap: spacing.xs, padding: spacing.md, paddingBottom: spacing.xl, borderTopWidth: 1, borderTopColor: '#D6DEE6', backgroundColor: colors.white },
   commentInputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   commentInput: { flex: 1, minHeight: 42, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: '#D6DEE6', borderRadius: 21, color: colors.text, fontSize: 14, backgroundColor: '#F5F8FB' },
   sendCommentButton: { minHeight: 40, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: 20, backgroundColor: colors.navy },
